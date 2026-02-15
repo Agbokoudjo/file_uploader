@@ -1,0 +1,902 @@
+/*
+ * This file is part of the project by AGBOKOUDJO Franck.
+ *
+ * (c) AGBOKOUDJO Franck <internationaleswebservices@gmail.com>
+ * Phone: +229 0167 25 18 86
+ * LinkedIn: https://www.linkedin.com/in/internationales-web-apps-services-120520193/
+ * Company: INTERNATIONALES WEB APPS & SERVICES
+ *
+ * For more information, please feel free to contact the author.
+ */
+
+import {
+    BrowserEventDispatcher,
+    EventDispatcherInterface
+} from "@wlindabla/event_dispatcher";
+
+import {
+    FetchResponseInterface,
+    safeFetch,
+    HttpFetchError
+} from "@wlindabla/http_client";
+
+import {
+    ChunkError,
+    ChunkInfo,
+    ResumeData,
+    UploadEndpoints,
+    UploadOptions,
+    UploadProgress,
+    UploadResult,
+    UploadState
+} from "../types";
+
+import { UploadResumeCacheInterface } from "../cache";
+import {
+    FileUtils,
+    createChunkFormData
+} from "../utils";
+
+import {
+    ChunkUploadHttpErrorResponseEvent,
+    HttpFileUploaderEvents,
+    InitializingUploadEvent,
+    UploadCancelledEvent,
+    UploadProgressEvent,
+    UploadStateChangedEvent,
+    UploadChunkStartedEvent,
+    UploadPausedEvent,
+    UploadResumedEvent,
+    ResumeUploadEvent,
+    FinalizeUploadEvent,
+    UploadMediaCompleteEvent
+} from "../events";
+
+import { ChunkUploadHttpErrorException, FileUploadChunkError } from "../exceptions";
+
+import pLimit from 'p-limit';
+
+
+/**
+ * ChunkedFileUploader
+ *
+ * A production-ready, event-driven chunked file upload engine for Browser and Node.js.
+ *
+ * Designed and developed by **AGBOKOUDJO Franck** at
+ * **INTERNATIONALES WEB APPS & SERVICES**, this class provides a robust,
+ * framework-agnostic solution for uploading large files to a remote server
+ * by splitting them into smaller chunks and sending them in parallel with
+ * configurable concurrency control.
+ *
+ * ---
+ *
+ * ### How It Works
+ *
+ * The upload process follows a strict three-phase lifecycle:
+ *
+ * 1. **Initialization** — A session is opened with the server via the `init` endpoint.
+ *    The file is identified by its name, size, type, and a SHA-256 hash of its
+ *    first megabyte. The server returns a unique `mediaId` that identifies the session.
+ *
+ * 2. **Chunk Upload** — The file is sliced into fixed-size chunks and uploaded
+ *    concurrently using `p-limit`. Each chunk carries its index, the total number
+ *    of chunks, and the session `mediaId`. Failed chunks are retried automatically
+ *    with exponential backoff up to `maxRetries` attempts.
+ *
+ * 3. **Finalization** — Once all chunks are successfully uploaded, the `finalize`
+ *    endpoint is called to instruct the server to assemble the chunks into the
+ *    final file.
+ *
+ * ---
+ *
+ * ### Event-Driven Architecture
+ *
+ * This class follows the **Symfony EventDispatcher pattern** via
+ * `@wlindabla/event_dispatcher`. Every meaningful moment in the upload
+ * lifecycle emits a typed event that your application can listen to:
+ *
+ * ```
+ * IDLE → INITIALIZING → UPLOADING → FINALIZING → COMPLETED
+ *                ↓            ↓
+ *             FAILED        PAUSED ↔ UPLOADING
+ *                              ↓
+ *                          CANCELLED
+ * ```
+ *
+ * All event name constants are centralized in {@link HttpFileUploaderEvents}.
+ *
+ * ---
+ *
+ * ### Subscriber Registration (Required)
+ *
+ * Before calling `.upload()`, you **must** register the two built-in subscribers
+ * on your dispatcher. They handle the HTTP communication for the init and finalize phases:
+ *
+ * ```typescript
+ * // Browser
+ * const dispatcher = new BrowserEventDispatcher(document);
+ * dispatcher.addSubscriber(new InitializeUploadSubscriber(dispatcher));
+ * dispatcher.addSubscriber(new FinalizeUploadSubscriber(dispatcher));
+ *
+ * // Node.js
+ * const dispatcher = new NodeEventDispatcher();
+ * dispatcher.addSubscriber(new InitializeUploadSubscriber(dispatcher));
+ * dispatcher.addSubscriber(new FinalizeUploadSubscriber(dispatcher));
+ * ```
+ *
+ * ---
+ *
+ * ### Fluent Builder API
+ *
+ * The class exposes a fluent API to configure the upload before starting:
+ *
+ * ```typescript
+ * const uploader = new ChunkedFileUploader(dispatcher, cache, options);
+ *
+ * await uploader
+ *   .withFile(file)
+ *   .withEndpoints({
+ *     init:     'https://api.example.com/upload/init',
+ *     upload:   'https://api.example.com/upload/chunk',
+ *     finalize: 'https://api.example.com/upload/finalize'
+ *   })
+ *   .upload();
+ * ```
+ *
+ * ---
+ *
+ * ### Resumable Uploads
+ *
+ * When `autoSave: true` is set in options, the upload progress is persisted
+ * after each successful chunk via the {@link UploadResumeCacheInterface}.
+ * A failed or interrupted upload can be resumed later:
+ *
+ * ```typescript
+ * const resumeData = await uploader.loadResumeData(file.name);
+ *
+ * if (resumeData) {
+ *   await uploader
+ *     .withFile(file)
+ *     .withEndpoints(endpoints)
+ *     .resumeUpload(resumeData);
+ * }
+ * ```
+ *
+ * ---
+ *
+ * ### Concurrency
+ *
+ * Multiple chunks can be uploaded simultaneously. The `concurrency` option
+ * controls how many parallel uploads are active at any given time.
+ * The default value is `3`, which provides a good balance between speed
+ * and server/network load:
+ *
+ * ```typescript
+ * // Upload 5 chunks in parallel
+ * new ChunkedFileUploader(dispatcher, cache, { concurrency: 5 });
+ * ```
+ *
+ * ---
+ *
+ * ### Pause, Resume and Cancel
+ *
+ * The upload can be paused, resumed, or cancelled at any time:
+ *
+ * ```typescript
+ * uploader.pause();   // Pauses after the current chunk finishes
+ * uploader.resume();  // Resumes from where it was paused
+ * uploader.cancel();  // Aborts immediately via AbortController
+ * ```
+ *
+ * ---
+ *
+ * ### Cache
+ *
+ * The library does **not** provide a built-in cache implementation to stay
+ * lightweight and environment-agnostic. You must implement
+ * {@link UploadResumeCacheInterface} with your preferred storage backend
+ * (localStorage, IndexedDB, Redis, filesystem, etc.).
+ *
+ * ---
+ *
+ * @author    AGBOKOUDJO Franck <internationaleswebservices@gmail.com>
+ * @company   INTERNATIONALES WEB APPS & SERVICES
+ * @phone     +229 0167 25 18 86
+ * @linkedin  https://www.linkedin.com/in/internationales-web-apps-services-120520193/
+ * @github    https://github.com/Agbokoudjo/file_uploader
+ *
+ * @version   1.0.0
+ * @since     1.0.0
+ * @license   MIT
+ *
+ * @see {@link HttpFileUploaderEvents}        All event name constants
+ * @see {@link UploadResumeCacheInterface}    Cache interface to implement
+ * @see {@link InitializeUploadSubscriber}    Handles the init HTTP phase
+ * @see {@link FinalizeUploadSubscriber}      Handles the finalize HTTP phase
+ * @see {@link UploadOptions}                 Full configuration reference
+ * @see {@link https://github.com/Agbokoudjo/file_uploader | GitHub Repository}
+ */
+export class ChunkedFileUploader {
+    private _file: File |null;
+    private _endpoints: UploadEndpoints|null;
+  
+    private isPaused: boolean;
+    private startTime: number;
+    private uploadedBytes: number;
+    private abortController: AbortController;
+    private state: UploadState;
+    private totalChunks: number;
+    private percentage: number;
+    private uploadedChunks: number;
+    private lastUploadedChunkIndex: number;  
+
+   public constructor(
+       private readonly _uploadEventDispatcher: EventDispatcherInterface = new BrowserEventDispatcher(), //or new NodeJSEventDispatcher() if you have an environment NodeJs
+       private readonly uploadResumeData: UploadResumeCacheInterface,
+       private options: UploadOptions
+   ) {
+     
+       this._file = null;
+       this._endpoints = null;
+       this.isPaused = false;
+       this.startTime = 0;
+       this.uploadedBytes = 0;
+       this.abortController = new AbortController();
+       this.state = UploadState.IDLE;
+       this.totalChunks = 0;
+       this.percentage = 0;
+       this.uploadedChunks = 0;
+       this.lastUploadedChunkIndex = -1;  
+   }
+
+    /**
+     * Starts the chunked file upload process.
+     * 
+     * @throws {Error} If file or endpoints are not set
+     * @throws {InitializeUploadFailureException} If server initialization fails
+     * @throws {FileUploadChunkError} If a chunk fails after all retries
+     * 
+     * @example
+     * ```typescript
+     * const uploader = new ChunkedFileUploader(dispatcher, cache, options);
+     * 
+     * uploader
+     *   .withFile(file)
+     *   .withEndpoints({ init, upload, finalize });
+     * 
+     * await uploader.upload();
+     * ```
+     */
+    public async upload(): Promise<void>{
+        this.setState(UploadState.INITIALIZING);
+
+        const { maxRetries = 3, config, speedMbps, metadata,
+            headerInitialzingUpload, concurrency = 3
+        } = this.options;
+
+        const file = this.file;
+        // Generate file hash for integrity check
+        const fileHash = await FileUtils.generateFileHash(file) ;
+        let fileId: string;
+
+       try {
+           const initializationEvent = this._uploadEventDispatcher.dispatch(
+               new InitializingUploadEvent(
+                   {
+                       fileHash: fileHash,
+                       fileName: this.file.name,
+                       fileSize: this.file.size,
+                       fileType: this.file.type,
+                       metadata: metadata,
+                       endpointInit: this.endPointOptions.init,
+                       headers: headerInitialzingUpload
+                   }),
+               HttpFileUploaderEvents.INITIALIZE_UPLOAD
+           )
+           
+           fileId = initializationEvent.mediaId;
+       } catch (error) {
+           this.setState(UploadState.FAILED);
+           throw error;
+       }
+
+        this.setState(UploadState.UPLOADING);
+        this.startTime = Date.now();
+        this.uploadedBytes = 0;
+        this.uploadedChunks = 0;
+        this.lastUploadedChunkIndex = -1;
+
+        const chunkSize = this.options.chunkSize || FileUtils.calculateChunkSize(file.size, speedMbps, config);
+        this.totalChunks = Math.ceil(file.size / chunkSize);
+        try {
+            await this.uploadChunksWithConcurrency(
+                file,
+                chunkSize,
+                fileId,
+                fileHash,
+                maxRetries,
+                concurrency,
+                0
+            );
+
+            await this.finalizeUpload(fileId, fileHash);
+            
+        } catch (error) {
+            this.handleUploadFailure(error as Error);
+            throw error;
+        }
+    }
+
+    public withFile(file: File): this {
+        if (!file) {
+            throw new Error('File is required');
+        }
+        if (file.size === 0) {
+            throw new Error('Cannot upload empty file');
+        }
+        if (!(file instanceof File) || !(file instanceof Blob)) {
+            throw new TypeError('Expected File or Blob instance');
+        }
+        this._file = file;
+        return this;
+    }
+
+    public withEndpoints(endpoints: UploadEndpoints): this {
+        if (!endpoints.init || !endpoints.upload || !endpoints.finalize) {
+            throw new Error('All endpoints (init, upload, finalize) are required');
+        }
+        this._endpoints = endpoints;
+        return this;
+    }
+
+    private get endPointOptions():UploadEndpoints {
+        if (!this._endpoints) {
+            throw new Error('Endpoint URL is required');
+        }
+
+        return this._endpoints;
+    }
+
+    private get file(): File{ 
+        if (!this._file) {
+            throw new Error(`
+                This operation requires a mandatory file.Did you forget to upload the file?  
+                Use the withFile(file: File|Blob) function of the ChunkedFileUploader ${this} class that you instantiated.
+                `)
+        }
+
+        return this._file;
+    }
+
+    /**
+     * Upload all chunks with concurrency control using p-limit
+     * 
+     * @param file - File to upload
+     * @param chunkSize - Size of each chunk
+     * @param fileId - Server file ID
+     * @param fileHash - File hash
+     * @param maxRetries - Max retry attempts per chunk
+     * @param concurrency - Number of concurrent uploads (default: 3)
+     */
+    private async uploadChunksWithConcurrency(
+        file: File,
+        chunkSize: number,
+        fileId: string,
+        fileHash: string,
+        maxRetries: number,
+        concurrency: number,
+        startIndex:number=0
+    ): Promise<void> {
+       try {
+         const limit = pLimit(concurrency);
+
+        // Créer toutes les promesses avec limite
+        const uploadPromises: Promise<void>[] = [];
+
+        for (let chunkIndex = startIndex; chunkIndex < this.totalChunks; chunkIndex++) {
+            // Wrapper chaque upload dans le limiteur
+            const limitedUpload = limit(() =>
+                this.processChunk(
+                    file,
+                    chunkIndex,
+                    chunkSize,
+                    fileId,
+                    fileHash,
+                    maxRetries
+                )
+            );
+
+            uploadPromises.push(limitedUpload);
+        }
+
+        // Attendre que tous les chunks soient uploadés
+        await Promise.all(uploadPromises);
+       } catch (error) {
+           throw error;
+       }
+    }
+
+    /**
+     * Process a single chunk: slice, upload with retry, and save progress.
+     * 
+     * @param file - The file being uploaded
+     * @param currentChunkIndex - Index of the current chunk (0-based)
+     * @param chunkSize - Size of each chunk in bytes
+     * @param fileId - Server-provided file/session ID
+     * @param fileHash - SHA-256 hash of the file
+     * @param maxRetries - Maximum number of retry attempts
+     * 
+     * @throws {UploadCancelledException} If upload is cancelled
+     * @throws {FileUploadChunkError} If chunk upload fails after all retries
+     */
+    private async processChunk(
+        file:File,
+        currentChunkIndex: number,
+        chunkSize:number,
+        fileId: string,
+        fileHash:string,
+        maxRetries:number
+        ): Promise<void>{
+        try {
+            if (this.abortController.signal.aborted) {
+                this._uploadEventDispatcher.dispatch(
+                    new UploadCancelledEvent(
+                        file.name,
+                        this.totalChunks,
+                        this.uploadedBytes,
+                        this.percentage,
+                        currentChunkIndex,
+                        'Upload cancelled by user',
+                        Date.now()
+                    ),
+                    HttpFileUploaderEvents.UPLOAD_CANCELLED
+                    )
+                    
+                return;
+                }
+
+            while (this.isPaused) {
+                await this.sleep(100);
+            }
+                // Calcule où commencer dans le fichier
+            const start = currentChunkIndex * chunkSize;
+                // chunkIndex=0 → start=0
+                // chunkIndex=1 → start=300
+                // chunkIndex=2 → start=600
+                // chunkIndex=3 → start=900
+
+                // Calcule où finir (sans depasser la fin du fichier)
+                const end = Math.min(file.size, start + chunkSize);
+                // chunkIndex=0 → end=min(1000, 300)=300
+                // chunkIndex=1 → end=min(1000, 600)=600
+                // chunkIndex=2 → end=min(1000, 900)=900
+                // chunkIndex=3 → end=min(1000, 1200)=1000 ← Limité !
+
+                // Découpe le morceau
+                const chunk = file.slice(start, end);
+                // chunkIndex=0 → slice(0, 300)   → 300 bytes
+                // chunkIndex=1 → slice(300, 600) → 300 bytes
+                // chunkIndex=2 → slice(600, 900) → 300 bytes
+                // chunkIndex=3 → slice(900, 1000)→ 100 bytes ← Plus petit !
+                const chunkInfo: ChunkInfo = {
+                    index: currentChunkIndex,
+                    start,
+                    end,
+                    size: chunk.size,
+                    attempt: 0,
+                    status: 'pending'
+                };
+
+            this._uploadEventDispatcher.dispatch(
+                new UploadChunkStartedEvent(chunkInfo),
+                HttpFileUploaderEvents.MEDIA_CHUNK_UPLOAD_STARTED
+            );
+                // Upload with retry
+                await this.uploadChunkWithRetry(
+                    chunk,
+                    chunkInfo,
+                    fileId,
+                    fileHash,
+                    this.totalChunks,
+                    maxRetries
+                );
+
+            // Auto-save progress
+            if (this.options.autoSave) {
+                await this.saveResumeData(fileId,chunkSize);
+            }
+        } catch (error) {
+            throw error;
+            
+        }
+    }
+
+    private async uploadChunkWithRetry(
+        chunk: Blob,
+        chunkInfo: ChunkInfo,
+        fileId: string,
+        fileHash: string,
+        totalChunks: number,
+        maxRetries: number
+    ): Promise<void> {
+        let success = false;
+        let lastError: Error | null = null;
+
+        for (let attempt = 0; attempt < maxRetries && !success; attempt++) {
+            chunkInfo.attempt = attempt + 1;
+            chunkInfo.status = 'uploading';
+
+            try {
+                const response = await this.uploadChunk(chunk, chunkInfo, fileId, fileHash, totalChunks);
+                success = true;
+                chunkInfo.status = 'success';
+
+                this.updateProgress(chunk.size, chunkInfo.index)
+
+                this.notifyProgress(
+                    this.uploadedChunks,
+                    totalChunks,
+                    this.file.size,
+                    response
+                );
+                return;
+            } catch (error) {
+                if (error instanceof ChunkUploadHttpErrorException) {
+                    this._uploadEventDispatcher.dispatch(
+                        new ChunkUploadHttpErrorResponseEvent(
+                            error.errorPayload,
+                            error.statusResponse,
+                            this.endPointOptions.upload,
+                            chunkInfo),
+                        HttpFileUploaderEvents.MEDIA_CHUNK_UPLOAD_HTTP_ERROR_RESPONSE
+                        )
+                }
+
+                lastError = error as Error;
+                chunkInfo.status = 'error';
+
+                const chunkError: ChunkError= {
+                    chunk: chunkInfo,
+                    error: lastError,
+                    attempt: attempt + 1,
+                    willRetry: attempt < maxRetries - 1
+                };
+
+               if(error instanceof HttpFetchError){
+                   this._uploadEventDispatcher.dispatch(chunkError,HttpFileUploaderEvents.MEDIA_CHUNK_UPLOAD_FAILED)
+               }
+
+                if (attempt < maxRetries - 1) {
+                    const delay = Math.pow(2, attempt) * 1000;
+                    await this.sleep(delay);
+
+                    console.info(`Retry #${attempt + 2} in ${delay / 1000}s...`);
+                }
+            }
+        }
+
+        if (!success) {
+            const fileUploadChunkError = new FileUploadChunkError(
+                `Failed to upload chunk ${chunkInfo.index} after ${maxRetries} attempts`,
+                {
+                    chunk: chunkInfo,
+                    error: lastError!,
+                    attempt: maxRetries,
+                    willRetry: false
+                }
+            );
+
+            this._uploadEventDispatcher.dispatch(
+                fileUploadChunkError,
+                HttpFileUploaderEvents.MEDIA_CHUNK_UPLOAD_MAXRETRY_EXPIRE
+            )
+            throw fileUploadChunkError;
+        }
+
+    }
+
+    private async uploadChunk(
+        chunk: Blob,
+        chunkInfo: ChunkInfo,
+        mediaIdFromServer: string,
+        fileHash: string,
+        totalChunks: number
+    ): Promise<FetchResponseInterface> {
+        const media = this.file;
+        const chunkFormData = createChunkFormData(
+            chunk,
+            {
+                chunkIndex: chunkInfo.index,
+                mediaId: mediaIdFromServer,
+                fileSize: media.size,
+                fileName: media.name,
+                fileHash: fileHash,
+                totalChunks: totalChunks
+            }
+        );
+
+        try {
+            const response_of_server = await safeFetch({
+                url: this.endPointOptions.upload,
+                headers: this.options.headers,
+                data: chunkFormData,
+                methodSend: "POST",
+                responseType: "json",
+                timeout: this.options.timeout ?? 60000,
+                retryCount: 2,
+                retryOnStatusCode: false,
+                signal: this.createChunkAbortSignal()
+            })
+            const statusResponse = response_of_server.status;
+            //if the server send a response which not success with status code(>=4XX ou >=5XX)
+            if (response_of_server.failed) {
+                throw new ChunkUploadHttpErrorException(response_of_server.data, statusResponse)
+            }
+
+            return response_of_server;
+        } catch (error) {
+            throw error;
+        }
+
+    }
+
+    private createChunkAbortSignal(): AbortSignal {
+        const chunkController = new AbortController();
+
+        this.abortController.signal.addEventListener('abort', () => {
+            chunkController.abort();
+        });
+
+        return chunkController.signal;
+    }
+
+    private notifyProgress(
+        uploadedChunks: number,
+        totalChunks: number,
+        totalBytes: number,
+        httpResponse: FetchResponseInterface): void {
+        // Temps écoulé (minimum 0.1s pour éviter division par zéro)
+        const elapsed = Math.max((Date.now() - this.startTime) / 1000, 0.1);
+        const speed = this.uploadedBytes / elapsed;  // Vitesse instantanée
+        const remainingBytes = totalBytes - this.uploadedBytes; // Bytes restants
+        // Temps restant (null si pas assez de données)
+        const estimatedTimeRemaining = uploadedChunks < 2 ? null : remainingBytes / speed;
+
+        this.percentage = Math.round((this.uploadedBytes / totalBytes) * 100);
+
+        const progress: UploadProgress = {
+            uploadedChunks,
+            totalChunks,
+            uploadedBytes: this.uploadedBytes,
+            totalBytes,
+            percentage: this.percentage,
+            currentChunk: uploadedChunks,
+            speed, // bytes/seconde
+            estimatedTimeRemaining, // secondes (ou null)
+            elapsed // secondes écoulées
+        };
+
+        this._uploadEventDispatcher.dispatch(
+            new UploadProgressEvent(
+                progress,
+                httpResponse.data,
+                httpResponse.status
+            )
+        )
+       
+        console.info(
+            `Progress: ${this.percentage}% | ` +
+            `Speed: ${FileUtils.formatBytes(speed)}/s | ` +
+            `ETA: ${estimatedTimeRemaining ? FileUtils.formatDuration(estimatedTimeRemaining) : 'Calculating...'}`
+        );
+    }
+
+    private sleep(ms: number): Promise<void> {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    /**
+     * Save current upload progress to cache for resume capability
+     * 
+     * @param fileId - Server-provided file/session ID
+     * @param chunkSize - Size of each chunk in bytes
+     * @returns Saved resume data
+     */
+    private async saveResumeData(fileId: string, chunkSize: number): Promise<ResumeData> {
+        const data: ResumeData = {
+            fileId: fileId,
+            fileName: this.file.name,
+            fileSize: this.file.size,
+            uploadedChunks: this.uploadedChunks,
+            lastChunkIndex: this.lastUploadedChunkIndex,
+            lastBytePosition: this.uploadedBytes,
+            chunkSize: chunkSize,
+            concurrency:this.options.concurrency || 3
+        };
+
+        await this.uploadResumeData.setItem(`upload_${this.file.name}`, data);
+
+        console.info(
+            `Resume data saved: ${this.uploadedChunks}/${Math.ceil(this.file.size / chunkSize)} chunks, ` +
+            `last chunk index: ${this.lastUploadedChunkIndex}`
+        );
+
+        return data;
+    }
+
+    private setState(newState: UploadState): void {
+        const oldState = this.state;
+        this.state = newState;
+
+        this._uploadEventDispatcher.dispatch(
+            new UploadStateChangedEvent(
+                oldState,
+                newState,
+                Date.now()
+            ),
+            HttpFileUploaderEvents.UPLOAD_STATE_CHANGED
+        )
+            
+    }
+
+    public getState(): UploadState {
+        return this.state;
+    }
+
+    private handleUploadFailure(error: Error): void {
+        this.setState(UploadState.FAILED);
+
+        this._uploadEventDispatcher.dispatch(error, HttpFileUploaderEvents.DOWNLOAD_MEDIA_FAILURE);
+        console.error('Upload failed:', error);
+    }
+
+    public cancel(): void {
+        this.abortController.abort();
+        this.setState(UploadState.CANCELLED);
+    }
+
+    public pause(): void {
+        this.isPaused = true;
+        this.setState(UploadState.PAUSED);
+         this._uploadEventDispatcher.dispatch(
+             new UploadPausedEvent(
+                this.file.name,
+                this.totalChunks,
+                this.uploadedBytes,
+                this.percentage,
+                Date.now()
+            ),
+            HttpFileUploaderEvents.UPLOAD_PAUSED
+        );
+    }
+
+
+    public resume(): void {
+        this.isPaused = false;
+        this.setState(UploadState.UPLOADING);
+        this._uploadEventDispatcher.dispatch(
+            new UploadResumedEvent(
+                this.file.name,
+                this.totalChunks,
+                this.uploadedBytes, 
+                this.percentage),
+             HttpFileUploaderEvents.UPLOAD_RESUMED,
+        );
+    }
+
+    /**
+    * Load previously saved resume data
+    * 
+    * @param fileName - Name of the file to resume
+    * @returns Resume data or null if not found
+    */
+    async loadResumeData(fileName: string): Promise<ResumeData | null> {
+        try {
+            const data = await this.uploadResumeData.getItem(`upload_${fileName}`);
+
+            if (data) {
+                console.info(
+                    `Resume data loaded: ${data.uploadedChunks} chunks uploaded, ` +
+                    `last index: ${data.lastChunkIndex}`
+                );
+            }
+            return data;
+        } catch (error) {
+            console.warn(`No resume data found for ${fileName}`);
+            return null;
+        }
+    }
+
+    /**
+    * Resume upload from saved state
+    * 
+    * @param resumeData - Previously saved resume data
+    * @returns Upload result
+    */
+    public async resumeUpload(resumeData: ResumeData): Promise<void> {
+        const __message = `Resuming upload from chunk ${resumeData.lastChunkIndex + 1} ` +
+            `(${resumeData.uploadedChunks} chunks already uploaded)`;
+
+        // Restore state
+        this.uploadedBytes = resumeData.lastBytePosition;
+        this.uploadedChunks = resumeData.uploadedChunks;
+        this.lastUploadedChunkIndex = resumeData.lastChunkIndex;
+
+        // Calculate adjusted start time for accurate speed calculation
+        const assumedSpeed = 500000; // 500 KB/s assumed
+        const timeAlreadySpent = resumeData.lastBytePosition / assumedSpeed;
+        this.startTime = Date.now() - (timeAlreadySpent * 1000);
+
+        const { maxRetries = 3 } = this.options;
+        const fileHash = await FileUtils.generateFileHash(this.file);
+        const chunkSize = resumeData.chunkSize;
+        this.totalChunks = Math.ceil(this.file.size / chunkSize);
+
+        try {
+            this._uploadEventDispatcher.dispatch(
+                new ResumeUploadEvent(resumeData,__message),
+                   HttpFileUploaderEvents.MEDIA_CHUNK_UPLOAD_RESUME
+            )
+            await this.uploadChunksWithConcurrency(
+                this.file,
+                chunkSize,
+                resumeData.fileId,
+                fileHash,
+                 maxRetries,
+                resumeData.concurrency,
+                resumeData.lastChunkIndex + 1
+            )
+                ;
+            await this.finalizeUpload(resumeData.fileId, fileHash);
+
+        } catch (error) {
+            this.handleUploadFailure(error as Error);
+            throw error;
+        }
+    }
+
+    private updateProgress(chunkSize: number, chunkIndex: number): void {
+        this.uploadedBytes += chunkSize;
+        this.uploadedChunks++;
+        this.lastUploadedChunkIndex = Math.max(this.lastUploadedChunkIndex,chunkIndex);
+    }
+    
+    private async finalizeUpload(mediaId: string, fileHash: string): Promise<void>  {
+        try {
+            
+            const finalizeUploadEvent = this._uploadEventDispatcher.dispatch(
+                new FinalizeUploadEvent(
+                    this.endPointOptions.finalize,
+                    mediaId,
+                    fileHash,
+                 this.options.headerFinalezingUpload)
+               ,
+                HttpFileUploaderEvents.FINALIZE_UPLOAD
+            )
+
+            this.setState(UploadState.FINALIZING);
+
+
+            const duration = (Date.now() - this.startTime) / 1000;
+
+            const uploadResult: UploadResult = {
+                success: true,
+                finalizeUploadResponse: finalizeUploadEvent.hasResponse() ? finalizeUploadEvent.getResponse() : null ,
+                totalChunks: this.totalChunks,
+                totalBytes: this.file.size,
+                duration,
+                averageSpeed: this.file.size / duration,
+                fileId: mediaId
+            };
+
+            this.setState(UploadState.COMPLETED);
+
+            this._uploadEventDispatcher.dispatch(
+                new UploadMediaCompleteEvent(uploadResult),HttpFileUploaderEvents.DOWNLOAD_MEDIA_COMPLETE
+            )
+
+        } catch (error) {
+            throw error;
+        }
+    }
+}

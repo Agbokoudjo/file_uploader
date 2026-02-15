@@ -1,0 +1,31 @@
+src/
+tests/
+examples/
+docs/
+
+# Config files
+tsconfig.json
+tsconfig.*.json
+tsup.config.ts
+vitest.config.ts
+.eslintrc.json
+.prettierrc
+.editorconfig
+
+# Development
+.github/
+.vscode/
+.idea/
+*.test.ts
+*.spec.ts
+coverage/
+
+# Git
+.git/
+.gitignore
+.gitattributes
+
+# Yarn
+.yarn/
+.yarnrc.yml
+yarn.lock
