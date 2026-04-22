@@ -1,15 +1,18 @@
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
-    entry: ['src/index.ts'],
+    entry: ['src/**/*.ts',],
     format: ['esm', 'cjs'],
-    dts: false, // On génère les types séparément avec tsc
+    dts: true, 
     splitting: false,
     sourcemap: true,
     clean: true,
     treeshake: true,
     bundle:false,
-    minify: false, // Pas de minification pour une lib
+    minify: false, 
+    target: 'esnext',
+    outDir: 'dist',
+    tsconfig: './tsconfig.json',
     keepNames: true,
     outExtension({ format }) {
         return {

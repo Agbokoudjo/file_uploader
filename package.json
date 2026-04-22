@@ -12,10 +12,10 @@
   "type": "git",
   "url": "https://github.com/Agbokoudjo/file_uploader"
  },
-  "bugs": {
-    "url": "https://github.com/Agbokoudjo/file_uploader/issues"
-  },
-  "homepage": "https://github.com/Agbokoudjo/file_uploader#readme",
+ "bugs": {
+  "url": "https://github.com/Agbokoudjo/file_uploader/issues"
+ },
+ "homepage": "https://github.com/Agbokoudjo/file_uploader#readme",
  "files": [
   "dist",
   "README.md",
@@ -36,56 +36,60 @@
  ],
  "exports": {
   ".": {
-   "import": {
-    "types": "./dist/index.d.ts",
-    "default": "./dist/esm/index.js"
-   },
-   "require": {
-    "types": "./dist/index.d.ts",
-    "default": "./dist/cjs/index.js"
-   }
+    "import": "./dist/esm/index.js",
+    "require": "./dist/cjs/index.js",
+    "types": "./dist/index.d.ts"
+  },
+  "./*": {
+    "import": "./dist/esm/*/index.js",
+    "require": "./dist/cjs/*/index.js",
+    "types": "./dist/esm/*/index.d.ts"
   }
  },
  "scripts": {
-  "clean": "rm -rf dist",
-  "build": "yarn clean && yarn build:esm && yarn build:cjs && yarn build:types",
-  "build:esm": "tsup src/index.ts --format esm --dts --out-dir dist/esm --clean false",
-  "build:cjs": "tsup src/index.ts --format cjs --out-dir dist/cjs --clean false",
-  "build:types": "tsc --project tsconfig.types.json",
-  "dev": "tsup src/index.ts --format esm,cjs --watch",
   "test": "vitest run",
   "test:watch": "vitest",
-  "test:coverage": "vitest run --coverage",
   "test:ui": "vitest --ui",
-  "lint": "eslint src --ext .ts",
-  "format": "prettier --write \"src/**/*.ts\"",
-  "prepublishOnly": "yarn build && yarn test",
+  "test:coverage": "vitest run --coverage",
+  "test:node": "vitest run --environment node",
+  "test:browser": "vitest run --environment jsdom",
+  "test:ci": "vitest run --coverage --reporter=junit --reporter=json --outputFile=test-results.json",
+  "build": "yarn cache clean && tsup",
+  "type-check": "tsc --noEmit",
+  "lint:fix": "eslint src --ext .ts --fix",
+  "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\"",
+  "build:types": "tsc -p tsconfig.json --declaration --emitDeclarationOnly --outDir dist/types",
+  "clean": "rm -rf dist coverage test-results.json",
+  "lint": "eslint src tests --ext .ts",
+  "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\"",
+  "typecheck": "tsc --noEmit",
+  "prepublishOnly": "yarn typecheck && yarn build && yarn test && yarn lint",
   "prepare": "yarn build",
   "release": "yarn build && changeset publish"
  },
  "dependencies": {
-  "@wlindabla/event_dispatcher": "^1.0.1",
-  "@wlindabla/http_client": "^1.1.0",
+  "@wlindabla/event_dispatcher": "^1.1.4",
+  "@wlindabla/http_client": "^1.1.3",
   "p-limit": "^7.3.0"
  },
  "devDependencies": {
-  "@types/node": "^25.2.3",
+  "@types/node": "^25.6.0",
   "@types/p-limit": "^2.2.0",
-  "@typescript-eslint/eslint-plugin": "^8.55.0",
-  "@typescript-eslint/parser": "^8.55.0",
-  "eslint": "^10.0.0",
+  "@typescript-eslint/eslint-plugin": "^8.59.0",
+  "@typescript-eslint/parser": "^8.59.0",
+  "eslint": "^10.2.1",
   "eslint-config-prettier": "^10.1.8",
-  "prettier": "^3.8.1",
+  "prettier": "^3.8.3",
   "tsup": "^8.5.1",
-  "typescript": "^5.9.3",
-  "vite": "^7.3.1",
-  "vitest": "^4.0.18"
+  "typescript": "^6.0.3",
+  "vite": "^8.0.9",
+  "vitest": "^4.1.5"
  },
  "engines": {
   "node": ">=18.0.0"
  },
-  "publishConfig": {
-    "access": "public",
-    "registry": "https://registry.npmjs.org/"
-  }
+ "publishConfig": {
+  "access": "public",
+  "registry": "https://registry.npmjs.org/"
+ }
 }
