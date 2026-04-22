@@ -1,6 +1,6 @@
 {
  "name": "@wlindabla/file_uploader",
- "version": "1.0.0",
+ "version": "1.0.1",
  "description": "A powerful, event-driven chunked file uploader for browser and Node.js.A robust, framework-agnostic TypeScript library for uploading large files in chunks with resume capability, automatic retry, and comprehensive event handling.",
  "author": "AGBOKOUDJO Franck <internationaleswebservices@gmail.com>",
  "license": "MIT",
