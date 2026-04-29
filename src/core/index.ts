@@ -280,7 +280,7 @@ export class ChunkedFileUploader {
         let fileId: string;
 
        try {
-           const initializationEvent = this._uploadEventDispatcher.dispatch(
+           const initializationEvent = await this._uploadEventDispatcher.dispatchAsync(
                new InitializingUploadEvent(
                    {
                        fileHash: fileHash,
@@ -293,7 +293,7 @@ export class ChunkedFileUploader {
                    }),
                HttpFileUploaderEvents.INITIALIZE_UPLOAD
            )
-           
+
            fileId = initializationEvent.mediaId;
        } catch (error) {
            this.setState(UploadState.FAILED);
@@ -864,7 +864,7 @@ export class ChunkedFileUploader {
     private async finalizeUpload(mediaId: string, fileHash: string): Promise<void>  {
         try {
             
-            const finalizeUploadEvent = this._uploadEventDispatcher.dispatch(
+            const finalizeUploadEvent = await this._uploadEventDispatcher.dispatchAsync(
                 new FinalizeUploadEvent(
                     this.endPointOptions.finalize,
                     mediaId,

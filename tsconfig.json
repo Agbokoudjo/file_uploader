@@ -13,13 +13,15 @@
     /* Emit */
     "declaration": true,
     "declarationMap": true,
+    "declarationDir": "dist",        //les .d.ts vont dans dist/ à la racine
+    "emitDeclarationOnly": true,     // tsc génère UNIQUEMENT les .d.ts, pas les .js
     "sourceMap": true,
     "outDir": "./dist",
      "rootDir": "./src",  
     "removeComments": false,
     "importHelpers": true,
     "ignoreDeprecations": "6.0",
-     "noEmit": true, 
+     "noEmit": false, 
 
     /* Interop Constraints */
     "esModuleInterop": true,

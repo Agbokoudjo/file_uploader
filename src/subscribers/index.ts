@@ -27,7 +27,7 @@ import {
 import {
     HttpFetchError,
     safeFetch
-} from "@wlindabla/http_client";
+} from "@wlindabla/http_client/core";
 
 import { InitializeUploadResponse } from "../types";
 
@@ -107,7 +107,7 @@ export class InitializeUploadSubscriber implements EventSubscriberInterface {
                     HttpFileUploaderEvents.INITIALIZE_UPLOAD_FAILURE
 
                 );
-                
+               
                 throw errorUploadFailure;
             }
 
@@ -118,10 +118,11 @@ export class InitializeUploadSubscriber implements EventSubscriberInterface {
                 const validationError = 'Invalid server response: expected object, got ' + typeof responseData
                 console.error('Invalid response structure:', responseData);
 
-                throw new InitializeUploadFailureException(
+                const err=new InitializeUploadFailureException(
                     responseData,
                     validationError
                 );
+                throw err;
             }
             // Extract session ID
             let sessionId =
@@ -134,10 +135,11 @@ export class InitializeUploadSubscriber implements EventSubscriberInterface {
                 const missingKeyError = 'Server response missing required field: "mediaId","mediaIdFromServer", "sessionId", or "uploadId"';
 
                 console.error('Missing session ID in response:', responseData);
-                throw new InitializeUploadFailureException(
+                const err=new InitializeUploadFailureException(
                     responseData,
                     missingKeyError
                 );
+                throw err;
             }
 
             if (typeof sessionId === "number") { sessionId = sessionId.toString(); }

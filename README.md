@@ -188,7 +188,7 @@ import {
   UploadStateChangedEvent,
   UploadProgressEvent,
   UploadMediaCompleteEvent
-} from '@wlindabla/file_uploader';
+} from '@wlindabla/file_uploader/events';
 
 import { BrowserEventDispatcher } from '@wlindabla/event_dispatcher';
 
@@ -1011,7 +1011,7 @@ You are responsible for adding them to your dispatcher instance.
 import {
   InitializeUploadSubscriber,
   FinalizeUploadSubscriber
-} from '@wlindabla/file_uploader';
+} from '@wlindabla/file_uploader/subscribers';
 
 import { BrowserEventDispatcher } from '@wlindabla/event_dispatcher';
 
@@ -1031,7 +1031,7 @@ dispatcher.addSubscriber(new FinalizeUploadSubscriber(dispatcher));
 import {
   InitializeUploadSubscriber,
   FinalizeUploadSubscriber
-} from '@wlindabla/file_uploader';
+} from '@wlindabla/file_uploader/subscribers';
 
 import { NodeEventDispatcher } from '@wlindabla/event_dispatcher';
 
@@ -1054,15 +1054,23 @@ dispatcher.addSubscriber(new FinalizeUploadSubscriber(dispatcher));
 
 ```typescript
 import {
-  ChunkedFileUploader,
-  InitializeUploadSubscriber,
-  FinalizeUploadSubscriber,
   HttpFileUploaderEvents,
   InitializeUploadSuccessEvent,
   InitializeUploadFailureEvent,
   FinalizeUploadFailureEvent,
   UploadMediaCompleteEvent
-} from '@wlindabla/file_uploader';
+} from '@wlindabla/file_uploader/events';
+
+import {
+  InitializeUploadSubscriber,
+  FinalizeUploadSubscriber
+} from
+ '@wlindabla/file_uploader/subscribers'
+
+import {
+  ChunkedFileUploader
+} from
+ '@wlindabla/file_uploader/core'
 
 import { BrowserEventDispatcher } from '@wlindabla/event_dispatcher';
 
@@ -1122,13 +1130,23 @@ await uploader
 
 ```typescript
 import {
-  ChunkedFileUploader,
-  InitializeUploadSubscriber,
-  FinalizeUploadSubscriber,
   HttpFileUploaderEvents,
   InitializeUploadSuccessEvent,
-  FinalizeUploadFailureEvent
-} from '@wlindabla/file_uploader';
+  InitializeUploadFailureEvent,
+  FinalizeUploadFailureEvent,
+  UploadMediaCompleteEvent
+} from '@wlindabla/file_uploader/events';
+
+import {
+  InitializeUploadSubscriber,
+  FinalizeUploadSubscriber
+} from
+ '@wlindabla/file_uploader/subscribers'
+
+import {
+  ChunkedFileUploader
+} from
+ '@wlindabla/file_uploader/core'
 
 import { NodeEventDispatcher } from '@wlindabla/event_dispatcher';
 
@@ -1762,14 +1780,17 @@ Complete browser example with progress bar and UI controls.
 
 ```typescript
 import {
-  ChunkedFileUploader,
   HttpFileUploaderEvents,
   UploadProgressEvent,
   UploadStateChangedEvent,
   UploadMediaCompleteEvent,
   UploadCancelledEvent,
-  ConsoleLogger
-} from '@wlindabla/file_uploader';
+} from '@wlindabla/file_uploader/events';
+
+import {
+  ChunkedFileUploader
+} from
+ '@wlindabla/file_uploader/core'
 
 import { BrowserEventDispatcher } from '@wlindabla/event_dispatcher';
 
@@ -1892,7 +1913,11 @@ import {
   UploadProgressEvent,
   UploadMediaCompleteEvent,
   ConsoleLogger
-} from '@wlindabla/file_uploader';
+} from '@wlindabla/file_uploader/events';
+
+import {
+  ChunkedFileUploader,
+} from '@wlindabla/file_uploader/core';
 
 import { NodeEventDispatcher } from '@wlindabla/event_dispatcher';
 import fs from 'fs';
@@ -2056,13 +2081,19 @@ uploadFile('/path/to/large-video.mp4').catch(console.error);
 
 ```typescript
 import {
-  ChunkedFileUploader,
-  HttpFileUploaderEvents,
-  InitializeUploadFailureEvent,
   FileUploadChunkError,
   InitializeUploadFailureException,
   UploadCancelledException
-} from '@wlindabla/file_uploader';
+} from '@wlindabla/file_uploader/exceptions';
+
+import {
+  HttpFileUploaderEvents,
+  InitializeUploadFailureEvent
+} from '@wlindabla/file_uploader/events';
+
+import {
+  ChunkedFileUploader
+} from '@wlindabla/file_uploader/core';
 
 // Listen to granular error events
 dispatcher.addListener(

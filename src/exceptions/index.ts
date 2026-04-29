@@ -123,18 +123,7 @@ export class FileUploadChunkError extends Error {
     get chunk(): ChunkInfo {
         return this.chunkError.chunk;
     }
-
-    /**
-     * Returns a detailed string representation of the error
-     */
-    toString(): string {
-        return `${this.name}: ${this.message}\n` +
-            `  Chunk: ${this.chunkIndex + 1}/${this.chunk.size} bytes\n` +
-            `  Attempt: ${this.attemptNumber}\n` +
-            `  Will Retry: ${this.willRetry}\n` +
-            `  Cause: ${this.underlyingError.message}`;
-    }
-
+    
     /**
      * Returns a JSON representation of the error
      */
