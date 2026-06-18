@@ -9,11 +9,16 @@
  * For more information, please feel free to contact the author.
  */
 import { BaseEvent } from "@wlindabla/event_dispatcher";
-import { ResumeData,UploadResult } from "../../types";
-import {
-    ResponseEventInterface,
+import { ResumeData, UploadResult } from "../../types";
+
+import type {
+    ResponseEventInterface
+} from "@wlindabla/http_client/events";
+
+import type {
     FetchResponseInterface
 } from "@wlindabla/http_client";
+
 /**
  * Event data for MEDIA_CHUNK_UPLOAD_RESUME
  */

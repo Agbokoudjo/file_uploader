@@ -10,15 +10,17 @@
  */
 
 import {
-    BrowserEventDispatcher,
     EventDispatcherInterface
 } from "@wlindabla/event_dispatcher";
 
 import {
-    FetchResponseInterface,
+    FetchResponseInterface
+} from "@wlindabla/http_client/contracts";
+
+import {
     safeFetch,
     HttpFetchError
-} from "@wlindabla/http_client";
+} from "@wlindabla/http_client/core";
 
 import {
     ChunkError,
@@ -205,7 +207,7 @@ import pLimit from 'p-limit';
  * @linkedin  https://www.linkedin.com/in/internationales-web-apps-services-120520193/
  * @github    https://github.com/Agbokoudjo/file_uploader
  *
- * @version   1.0.0
+ * @version   2.0.1
  * @since     1.0.0
  * @license   MIT
  *
@@ -230,8 +232,13 @@ export class ChunkedFileUploader {
     private uploadedChunks: number;
     private lastUploadedChunkIndex: number;  
 
+    /**
+      * @param  _uploadEventDispatcher: new BrowserEventDispatcher(), //or new NodeJSEventDispatcher() if you have an environment NodeJs
+      * @param uploadResumeData: UploadResumeCacheInterface
+      * @param options: UploadOptions
+     */
    public constructor(
-       private readonly _uploadEventDispatcher: EventDispatcherInterface = new BrowserEventDispatcher(), //or new NodeJSEventDispatcher() if you have an environment NodeJs
+       private readonly _uploadEventDispatcher: EventDispatcherInterface,
        private readonly uploadResumeData: UploadResumeCacheInterface,
        private options: UploadOptions
    ) {
@@ -274,19 +281,24 @@ export class ChunkedFileUploader {
             headerInitialzingUpload, concurrency = 3
         } = this.options;
 
-        const file = this.file;
+        let file: File;
+        try {
+            file = this.file;
+        } catch (error) {
+           throw error;
+        }
+        
         // Generate file hash for integrity check
-        const fileHash = await FileUtils.generateFileHash(file) ;
+        const fileHash = await FileUtils.generateFileHash(this.file); 
         let fileId: string;
-
        try {
            const initializationEvent = await this._uploadEventDispatcher.dispatchAsync(
                new InitializingUploadEvent(
                    {
                        fileHash: fileHash,
-                       fileName: this.file.name,
-                       fileSize: this.file.size,
-                       fileType: this.file.type,
+                       fileName: file.name,
+                       fileSize: file.size,
+                       fileType: file.type,
                        metadata: metadata,
                        endpointInit: this.endPointOptions.init,
                        headers: headerInitialzingUpload
@@ -590,6 +602,7 @@ export class ChunkedFileUploader {
                 fileUploadChunkError,
                 HttpFileUploaderEvents.MEDIA_CHUNK_UPLOAD_MAXRETRY_EXPIRE
             )
+            
             throw fileUploadChunkError;
         }
 

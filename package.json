@@ -1,6 +1,6 @@
 {
  "name": "@wlindabla/file_uploader",
- "version": "2.0.0",
+ "version": "2.0.1",
  "description": "A powerful, event-driven chunked file uploader for browser and Node.js.A robust, framework-agnostic TypeScript library for uploading large files in chunks with resume capability, automatic retry, and comprehensive event handling.",
  "author": {
   "name": "AGBOKOUDJO Franck",
@@ -38,144 +38,165 @@
   "file-uploader",
   "large-file-upload"
  ],
- 
  "exports": {
-    ".": {
-      "import": {
-        "types": "./dist/esm/index.d.mts",
-        "default": "./dist/esm/index.js"
-      },
-      "require": {
-        "types": "./dist/cjs/index.d.ts",
-        "default": "./dist/cjs/index.js"
-      }
-    },
-    "./cache": {
-      "import": {
-        "types": "./dist/esm/cache/index.d.mts",
-        "default": "./dist/esm/cache/index.js"
-      },
-      "require": {
-        "types": "./dist/cjs/cache/index.d.ts",
-        "default": "./dist/cjs/cache/index.js"
-      }
-    },
-    "./core": {
-      "import": {
-        "types": "./dist/esm/core/index.d.mts",
-        "default": "./dist/esm/core/index.js"
-      },
-      "require": {
-        "types": "./dist/cjs/core/index.d.ts",
-        "default": "./dist/cjs/core/index.js"
-      }
-    },
-    "./events": {
-      "import": {
-        "types": "./dist/esm/events/index.d.mts",
-        "default": "./dist/esm/events/index.js"
-      },
-      "require": {
-        "types": "./dist/cjs/events/index.d.ts",
-        "default": "./dist/cjs/events/index.js"
-      }
-    },
-    "./events/chunk": {
-      "import": {
-        "types": "./dist/esm/events/chunk/index.d.mts",
-        "default": "./dist/esm/events/chunk/index.js"
-      },
-      "require": {
-        "types": "./dist/cjs/events/chunk/index.d.ts",
-        "default": "./dist/cjs/events/chunk/index.js"
-      }
-    },
-    "./events/complete": {
-      "import": {
-        "types": "./dist/esm/events/complete/index.d.mts",
-        "default": "./dist/esm/events/complete/index.js"
-      },
-      "require": {
-        "types": "./dist/cjs/events/complete/index.d.ts",
-        "default": "./dist/cjs/events/complete/index.js"
-      }
-    },
-    "./events/initialize": {
-      "import": {
-        "types": "./dist/esm/events/initialize/index.d.mts",
-        "default": "./dist/esm/events/initialize/index.js"
-      },
-      "require": {
-        "types": "./dist/cjs/events/initialize/index.d.ts",
-        "default": "./dist/cjs/events/initialize/index.js"
-      }
-    },
-    "./events/state": {
-      "import": {
-        "types": "./dist/esm/events/state/index.d.mts",
-        "default": "./dist/esm/events/state/index.js"
-      },
-      "require": {
-        "types": "./dist/cjs/events/state/index.d.ts",
-        "default": "./dist/cjs/events/state/index.js"
-      }
-    },
-    "./exceptions": {
-      "import": {
-        "types": "./dist/esm/exceptions/index.d.mts",
-        "default": "./dist/esm/exceptions/index.js"
-      },
-      "require": {
-        "types": "./dist/cjs/exceptions/index.d.ts",
-        "default": "./dist/cjs/exceptions/index.js"
-      }
-    },
-    "./subscribers": {
-      "import": {
-        "types": "./dist/esm/subscribers/index.d.mts",
-        "default": "./dist/esm/subscribers/index.js"
-      },
-      "require": {
-        "types": "./dist/cjs/subscribers/index.d.ts",
-        "default": "./dist/cjs/subscribers/index.js"
-      }
-    },
-    "./types": {
-      "import": {
-        "types": "./dist/esm/types/index.d.mts",
-        "default": "./dist/esm/types/index.js"
-      },
-      "require": {
-        "types": "./dist/cjs/types/index.d.ts",
-        "default": "./dist/cjs/types/index.js"
-      }
-    },
-    "./utils": {
-      "import": {
-        "types": "./dist/esm/utils/index.d.mts",
-        "default": "./dist/esm/utils/index.js"
-      },
-      "require": {
-        "types": "./dist/cjs/utils/index.d.ts",
-        "default": "./dist/cjs/utils/index.js"
-      }
-    }
+  ".": {
+   "import": {
+    "types": "./dist/esm/index.d.mts",
+    "default": "./dist/esm/index.js"
+   },
+   "require": {
+    "types": "./dist/cjs/index.d.ts",
+    "default": "./dist/cjs/index.js"
+   }
   },
-  "typesVersions": {
-    "*": {
-      "cache":             ["./dist/esm/cache/index.d.mts"],
-      "core":              ["./dist/esm/core/index.d.mts"],
-      "events":            ["./dist/esm/events/index.d.mts"],
-      "events/chunk":      ["./dist/esm/events/chunk/index.d.mts"],
-      "events/complete":   ["./dist/esm/events/complete/index.d.mts"],
-      "events/initialize": ["./dist/esm/events/initialize/index.d.mts"],
-      "events/state":      ["./dist/esm/events/state/index.d.mts"],
-      "exceptions":        ["./dist/esm/exceptions/index.d.mts"],
-      "subscribers":       ["./dist/esm/subscribers/index.d.mts"],
-      "types":             ["./dist/esm/types/index.d.mts"],
-      "utils":             ["./dist/esm/utils/index.d.mts"]
-    }
+  "./cache": {
+   "import": {
+    "types": "./dist/esm/cache/index.d.mts",
+    "default": "./dist/esm/cache/index.js"
+   },
+   "require": {
+    "types": "./dist/cjs/cache/index.d.ts",
+    "default": "./dist/cjs/cache/index.js"
+   }
   },
+  "./core": {
+   "import": {
+    "types": "./dist/esm/core/index.d.mts",
+    "default": "./dist/esm/core/index.js"
+   },
+   "require": {
+    "types": "./dist/cjs/core/index.d.ts",
+    "default": "./dist/cjs/core/index.js"
+   }
+  },
+  "./events": {
+   "import": {
+    "types": "./dist/esm/events/index.d.mts",
+    "default": "./dist/esm/events/index.js"
+   },
+   "require": {
+    "types": "./dist/cjs/events/index.d.ts",
+    "default": "./dist/cjs/events/index.js"
+   }
+  },
+  "./events/chunk": {
+   "import": {
+    "types": "./dist/esm/events/chunk/index.d.mts",
+    "default": "./dist/esm/events/chunk/index.js"
+   },
+   "require": {
+    "types": "./dist/cjs/events/chunk/index.d.ts",
+    "default": "./dist/cjs/events/chunk/index.js"
+   }
+  },
+  "./events/complete": {
+   "import": {
+    "types": "./dist/esm/events/complete/index.d.mts",
+    "default": "./dist/esm/events/complete/index.js"
+   },
+   "require": {
+    "types": "./dist/cjs/events/complete/index.d.ts",
+    "default": "./dist/cjs/events/complete/index.js"
+   }
+  },
+  "./events/initialize": {
+   "import": {
+    "types": "./dist/esm/events/initialize/index.d.mts",
+    "default": "./dist/esm/events/initialize/index.js"
+   },
+   "require": {
+    "types": "./dist/cjs/events/initialize/index.d.ts",
+    "default": "./dist/cjs/events/initialize/index.js"
+   }
+  },
+  "./events/state": {
+   "import": {
+    "types": "./dist/esm/events/state/index.d.mts",
+    "default": "./dist/esm/events/state/index.js"
+   },
+   "require": {
+    "types": "./dist/cjs/events/state/index.d.ts",
+    "default": "./dist/cjs/events/state/index.js"
+   }
+  },
+  "./exceptions": {
+   "import": {
+    "types": "./dist/esm/exceptions/index.d.mts",
+    "default": "./dist/esm/exceptions/index.js"
+   },
+   "require": {
+    "types": "./dist/cjs/exceptions/index.d.ts",
+    "default": "./dist/cjs/exceptions/index.js"
+   }
+  },
+  "./subscribers": {
+   "import": {
+    "types": "./dist/esm/subscribers/index.d.mts",
+    "default": "./dist/esm/subscribers/index.js"
+   },
+   "require": {
+    "types": "./dist/cjs/subscribers/index.d.ts",
+    "default": "./dist/cjs/subscribers/index.js"
+   }
+  },
+  "./types": {
+   "import": {
+    "types": "./dist/esm/types/index.d.mts",
+    "default": "./dist/esm/types/index.js"
+   },
+   "require": {
+    "types": "./dist/cjs/types/index.d.ts",
+    "default": "./dist/cjs/types/index.js"
+   }
+  },
+  "./utils": {
+   "import": {
+    "types": "./dist/esm/utils/index.d.mts",
+    "default": "./dist/esm/utils/index.js"
+   },
+   "require": {
+    "types": "./dist/cjs/utils/index.d.ts",
+    "default": "./dist/cjs/utils/index.js"
+   }
+  }
+ },
+ "typesVersions": {
+  "*": {
+   "cache": [
+    "./dist/esm/cache/index.d.mts"
+   ],
+   "core": [
+    "./dist/esm/core/index.d.mts"
+   ],
+   "events": [
+    "./dist/esm/events/index.d.mts"
+   ],
+   "events/chunk": [
+    "./dist/esm/events/chunk/index.d.mts"
+   ],
+   "events/complete": [
+    "./dist/esm/events/complete/index.d.mts"
+   ],
+   "events/initialize": [
+    "./dist/esm/events/initialize/index.d.mts"
+   ],
+   "events/state": [
+    "./dist/esm/events/state/index.d.mts"
+   ],
+   "exceptions": [
+    "./dist/esm/exceptions/index.d.mts"
+   ],
+   "subscribers": [
+    "./dist/esm/subscribers/index.d.mts"
+   ],
+   "types": [
+    "./dist/esm/types/index.d.mts"
+   ],
+   "utils": [
+    "./dist/esm/utils/index.d.mts"
+   ]
+  }
+ },
  "scripts": {
   "test": "vitest run",
   "test:watch": "vitest",
@@ -198,22 +219,22 @@
   "release": "yarn build && changeset publish"
  },
  "dependencies": {
-  "@wlindabla/event_dispatcher": "^1.2.1",
-  "@wlindabla/http_client": "^1.1.5",
+  "@wlindabla/event_dispatcher": "^1.2.2",
+  "@wlindabla/http_client": "^1.2.3",
   "p-limit": "^7.3.0"
  },
  "devDependencies": {
-  "@types/node": "^25.6.0",
+  "@types/node": "^25.9.3",
   "@types/p-limit": "^2.2.0",
-  "@typescript-eslint/eslint-plugin": "^8.59.1",
-  "@typescript-eslint/parser": "^8.59.1",
-  "eslint": "^10.2.1",
+  "@typescript-eslint/eslint-plugin": "^8.61.1",
+  "@typescript-eslint/parser": "^8.61.1",
+  "eslint": "^10.5.0",
   "eslint-config-prettier": "^10.1.8",
-  "prettier": "^3.8.3",
+  "prettier": "^3.8.4",
   "tsup": "^8.5.1",
   "typescript": "^6.0.3",
-  "vite": "^8.0.10",
-  "vitest": "^4.1.5"
+  "vite": "^8.0.16",
+  "vitest": "^4.1.9"
  },
  "engines": {
   "node": ">=18.0.0"

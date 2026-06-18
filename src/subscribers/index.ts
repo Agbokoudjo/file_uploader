@@ -33,13 +33,8 @@ import { InitializeUploadResponse } from "../types";
 
 import { InitializeUploadFailureException } from "../exceptions";
 
-
-//src/subsciber/index.ts
-
 export class InitializeUploadSubscriber implements EventSubscriberInterface {
-    constructor(private readonly eventDispatcher: EventDispatcherInterface) {
-        
-    }
+    constructor(private readonly eventDispatcher: EventDispatcherInterface) {}
 
     public  getSubscribedEvents(): Record<string, string | { listener: string; priority?: number | undefined; }> {
         return {
@@ -174,9 +169,7 @@ export class InitializeUploadSubscriber implements EventSubscriberInterface {
 
 export class FinalizeUploadSubscriber implements EventSubscriberInterface{
 
-    constructor(private readonly eventDispatcher: EventDispatcherInterface) {
-
-    }
+    constructor(private readonly eventDispatcher: EventDispatcherInterface) {}
 
     public getSubscribedEvents(): Record<string, string | { listener: string; priority?: number | undefined; }> {
         return {

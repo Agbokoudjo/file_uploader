@@ -26,7 +26,7 @@ export class InitializingUploadEvent extends BaseEvent{
     ) {
         super();
         this._mediaId = null;
-    }
+    } 
 
     public setMediaId(_mediaUploadId: string) {
         this._mediaId = _mediaUploadId;

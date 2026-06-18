@@ -319,8 +319,7 @@ The main class. Implements `ChunkedFileUploaderInterface`.
 new ChunkedFileUploader(
   uploadEventDispatcher: EventDispatcherInterface,
   uploadResumeData: UploadResumeCacheInterface,
-  options: UploadOptions,
-  logger?: LoggerInterface
+  options: UploadOptions
 )
 ```
 
@@ -329,7 +328,6 @@ new ChunkedFileUploader(
 | `uploadEventDispatcher` | `EventDispatcherInterface` | ✅ | Dispatcher for upload lifecycle events |
 | `uploadResumeData` | `UploadResumeCacheInterface` | ✅ | Cache implementation for resumable uploads |
 | `options` | `UploadOptions` | ✅ | Upload configuration options |
-| `logger` | `LoggerInterface` | ❌ | Custom logger (default: `NoopLogger`) |
 
 #### Methods
 
