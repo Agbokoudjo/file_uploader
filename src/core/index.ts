@@ -17,10 +17,8 @@ import {
     FetchResponseInterface
 } from "@wlindabla/http_client/contracts";
 
-import {
-    safeFetch,
-    HttpFetchError
-} from "@wlindabla/http_client/core";
+import { safeFetch } from "@wlindabla/http_client/core";
+import { HttpFetchError } from "@wlindabla/http_client/exceptions";
 
 import {
     ChunkError,

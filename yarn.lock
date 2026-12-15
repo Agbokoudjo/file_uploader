@@ -375,6 +375,47 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@nodable/base-output-builder@npm:^2.0.0, @nodable/base-output-builder@npm:^2.0.1":
+  version: 2.0.1
+  resolution: "@nodable/base-output-builder@npm:2.0.1"
+  dependencies:
+    "@nodable/entities": "npm:^3.1.0"
+    is-unsafe: "npm:^2.0.3"
+    path-expression-matcher: "npm:^1.6.2"
+    strnum: "npm:^2.5.1"
+  checksum: 10/cb5b28b0707088b6cc728e4ef902634ce5dcb0b3872001744e7e6942f3a93d43dffee27908402caf363c95bda081aa3bf20cac7fc09905e07cd4f727ed984033
+  languageName: node
+  linkType: hard
+
+"@nodable/compact-builder@npm:^2.0.0, @nodable/compact-builder@npm:^2.0.1":
+  version: 2.0.1
+  resolution: "@nodable/compact-builder@npm:2.0.1"
+  dependencies:
+    "@nodable/base-output-builder": "npm:^2.0.1"
+    path-expression-matcher: "npm:^1.6.2"
+  checksum: 10/5aa9f010ff44c22cb46adb9bb77cd024b4d63d0152c4e4e88c51427a3767b8cef30cb3b02043e47acce4de9062cf6acc586ec31e57d19454bc74bb3c05332d39
+  languageName: node
+  linkType: hard
+
+"@nodable/entities@npm:^3.1.0":
+  version: 3.1.0
+  resolution: "@nodable/entities@npm:3.1.0"
+  checksum: 10/b07d97b1dac8e0bc8a124ea52cdb6d6a50a8a750592acf540e47c4740a8b96b5add8d9dcce4dfbe74e08b2ab95303c1a2078cf4ba01a085a6de88a879f45576e
+  languageName: node
+  linkType: hard
+
+"@nodable/flexible-xml-parser@npm:^1.11.2":
+  version: 1.11.4
+  resolution: "@nodable/flexible-xml-parser@npm:1.11.4"
+  dependencies:
+    "@nodable/base-output-builder": "npm:^2.0.1"
+    "@nodable/compact-builder": "npm:^2.0.1"
+    path-expression-matcher: "npm:^1.6.2"
+    xml-naming: "npm:^0.3.0"
+  checksum: 10/c6e5947f5bfed073bcedd740d6b7efee8ac952b0f9aa6696ba645749bff825e55707e7d0e4701c243929ee4fbca086a99bbe55b6f8badaa21ab48135a12020ba
+  languageName: node
+  linkType: hard
+
 "@oxc-project/types@npm:=0.127.0":
   version: 0.127.0
   resolution: "@oxc-project/types@npm:0.127.0"
@@ -1085,15 +1126,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@wlindabla/event_dispatcher@npm:^1.2.2":
-  version: 1.2.2
-  resolution: "@wlindabla/event_dispatcher@npm:1.2.2"
+"@wlindabla/event_dispatcher@npm:^1.2.5":
+  version: 1.2.5
+  resolution: "@wlindabla/event_dispatcher@npm:1.2.5"
   peerDependencies:
     "@types/node": ">=18.0.0"
   peerDependenciesMeta:
     "@types/node":
       optional: true
-  checksum: 10/803bf88766052b5d02137c654a4f24689c88e9923a3bfa47ab177dd2fb7ac037f50c008a92985ac647780f6ab7b1c35cc21e7105549ccdd510a44369e257d4a0
+  checksum: 10/294f90bb9ff0ff578d6d333344461eb0efbbc6bb8b027083df0f56d8397c89f7d731fa1e5386bb824fbb670f27f02302a4dda65fe5b44329c9e3511b0d032d0d
   languageName: node
   linkType: hard
 
@@ -1105,8 +1146,8 @@ __metadata:
     "@types/p-limit": "npm:^2.2.0"
     "@typescript-eslint/eslint-plugin": "npm:^8.61.1"
     "@typescript-eslint/parser": "npm:^8.61.1"
-    "@wlindabla/event_dispatcher": "npm:^1.2.2"
-    "@wlindabla/http_client": "npm:^1.2.3"
+    "@wlindabla/event_dispatcher": "npm:^1.2.5"
+    "@wlindabla/http_client": "npm:^3.0.0"
     eslint: "npm:^10.5.0"
     eslint-config-prettier: "npm:^10.1.8"
     p-limit: "npm:^7.3.0"
@@ -1118,12 +1159,21 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@wlindabla/http_client@npm:^1.2.3":
-  version: 1.2.3
-  resolution: "@wlindabla/http_client@npm:1.2.3"
+"@wlindabla/http_client@npm:^3.0.0":
+  version: 3.0.0
+  resolution: "@wlindabla/http_client@npm:3.0.0"
   dependencies:
-    "@wlindabla/event_dispatcher": "npm:^1.2.2"
-  checksum: 10/d658cf2a4d17b711c870eac73c726bede9d3feae143279e0b072c92d13371c200059c5817ba6b84f11ba5507f80a5696af453d5e7071f34dc8b68dd3e5424d37
+    "@wlindabla/event_dispatcher": "npm:^1.2.5"
+    "@xmldom/xmldom": "npm:^0.9.12"
+    fast-xml-validator: "npm:^1.4.4"
+  checksum: 10/3911955139b7086998a0572c34f1a1dcde22ca2e02bbaa29ab751aeee5786b8e5fafc6aea82a2e3d06165fc6bad8ec34a733a35a5d2dd83c5994d3af3d2f6f28
+  languageName: node
+  linkType: hard
+
+"@xmldom/xmldom@npm:^0.9.12":
+  version: 0.9.12
+  resolution: "@xmldom/xmldom@npm:0.9.12"
+  checksum: 10/4a38ed437688b0e33919f7597c6669f8b0507e80ee15497ee163d6e4bbf7a69fd24a4fe4c2d3ee9fe1e861d42b4030d72895a64a92cb8d4ebc3091f560c29111
   languageName: node
   linkType: hard
 
@@ -1168,6 +1218,13 @@ __metadata:
   version: 1.3.0
   resolution: "any-promise@npm:1.3.0"
   checksum: 10/6737469ba353b5becf29e4dc3680736b9caa06d300bda6548812a8fee63ae7d336d756f88572fa6b5219aed36698d808fa55f62af3e7e6845c7a1dc77d240edb
+  languageName: node
+  linkType: hard
+
+"anynum@npm:^1.0.1":
+  version: 1.0.1
+  resolution: "anynum@npm:1.0.1"
+  checksum: 10/096acef76cc8b9f34d43ec37ae9ba7a3d4e2e8c722a0dd59a78995248a8eb4021713ee91b55de106366ac4eaa47578ceb0fffe9829ef01d78b20f9fd6d412a88
   languageName: node
   linkType: hard
 
@@ -1290,6 +1347,17 @@ __metadata:
   version: 0.1.4
   resolution: "deep-is@npm:0.1.4"
   checksum: 10/ec12d074aef5ae5e81fa470b9317c313142c9e8e2afe3f8efa124db309720db96d1d222b82b84c834e5f87e7a614b44a4684b6683583118b87c833b3be40d4d8
+  languageName: node
+  linkType: hard
+
+"detailed-xml-validator@npm:^2.2.0":
+  version: 2.2.0
+  resolution: "detailed-xml-validator@npm:2.2.0"
+  dependencies:
+    "@nodable/base-output-builder": "npm:^2.0.0"
+    "@nodable/compact-builder": "npm:^2.0.0"
+    "@nodable/flexible-xml-parser": "npm:^1.11.2"
+  checksum: 10/c558a402857805f661cf5eb5b7631696a72992f4c490bd1f610f846913bb7b80a292a50541c3cb59a58b93b19f68db119787dba648bda5e51bbe984ef0da1ae2
   languageName: node
   linkType: hard
 
@@ -1579,6 +1647,17 @@ __metadata:
   languageName: node
   linkType: hard
 
+"fast-xml-validator@npm:^1.4.4":
+  version: 1.4.4
+  resolution: "fast-xml-validator@npm:1.4.4"
+  dependencies:
+    detailed-xml-validator: "npm:^2.2.0"
+    path-expression-matcher: "npm:^1.6.2"
+    xml-naming: "npm:^0.3.0"
+  checksum: 10/161dd14a91d147b50945410be96bc34f74eaa742ff87320f83a7fb07090204666adc541d7630fef1b9aa2b1e39fc851e140ac4b41205427dc0bc838561a47d58
+  languageName: node
+  linkType: hard
+
 "fdir@npm:^6.5.0":
   version: 6.5.0
   resolution: "fdir@npm:6.5.0"
@@ -1707,6 +1786,13 @@ __metadata:
   dependencies:
     is-extglob: "npm:^2.1.1"
   checksum: 10/3ed74f2b0cdf4f401f38edb0442ddfde3092d79d7d35c9919c86641efdbcbb32e45aa3c0f70ce5eecc946896cd5a0f26e4188b9f2b881876f7cb6c505b82da11
+  languageName: node
+  linkType: hard
+
+"is-unsafe@npm:^2.0.3":
+  version: 2.0.3
+  resolution: "is-unsafe@npm:2.0.3"
+  checksum: 10/c3287873db0107ff00933b6cea08bb732479af2fefe3a9fe3f49086e094ba7dc7ce09d3e5ce90417a4d604cf8aaedc74c554257a75e1cacbb93e99460bb732ef
   languageName: node
   linkType: hard
 
@@ -2100,6 +2186,13 @@ __metadata:
   version: 4.0.0
   resolution: "path-exists@npm:4.0.0"
   checksum: 10/505807199dfb7c50737b057dd8d351b82c033029ab94cb10a657609e00c1bc53b951cfdbccab8de04c5584d5eff31128ce6afd3db79281874a5ef2adbba55ed1
+  languageName: node
+  linkType: hard
+
+"path-expression-matcher@npm:^1.6.2":
+  version: 1.6.2
+  resolution: "path-expression-matcher@npm:1.6.2"
+  checksum: 10/d7786b170933dd82ed897144daed7d54dbe2e7b7d8684182ee9bf51a966cc92548788e2f49280922202a0186409008d816aefa37ed4650e4038184181a73c4bd
   languageName: node
   linkType: hard
 
@@ -2501,6 +2594,15 @@ __metadata:
   version: 4.1.0
   resolution: "std-env@npm:4.1.0"
   checksum: 10/008146cdb834010383138d356e0dd3e3b0ac127a8229f711b8c518bb22940813cc0dcd654fc76b17f0b18179f56089f8b8e52bd6a7ffa0041a966581e7a44dbe
+  languageName: node
+  linkType: hard
+
+"strnum@npm:^2.5.1":
+  version: 2.5.1
+  resolution: "strnum@npm:2.5.1"
+  dependencies:
+    anynum: "npm:^1.0.1"
+  checksum: 10/97918f9e6a30a9a79b4de616e09778e846f8cbce1230ed67c1b68db06e3baaf8c89e4c255ef6eafb2404b26f2bd59627e94647c2389388e5897e5707dbe98178
   languageName: node
   linkType: hard
 
@@ -2954,6 +3056,13 @@ __metadata:
   version: 1.2.5
   resolution: "word-wrap@npm:1.2.5"
   checksum: 10/1ec6f6089f205f83037be10d0c4b34c9183b0b63fca0834a5b3cee55dd321429d73d40bb44c8fc8471b5203d6e8f8275717f49a8ff4b2b0ab41d7e1b563e0854
+  languageName: node
+  linkType: hard
+
+"xml-naming@npm:^0.3.0":
+  version: 0.3.1
+  resolution: "xml-naming@npm:0.3.1"
+  checksum: 10/34781e0a9c91073b37557871a246f3a9a69731bf40c1770609c14629565353881b94ba8102ba293c39ef031f628adcfe07ac47c1aea4985a1f4cfd40221aa7aa
   languageName: node
   linkType: hard
 

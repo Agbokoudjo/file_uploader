@@ -24,10 +24,8 @@ import {
     FinalizeUploadFailureEvent
 } from "../events";
 
-import {
-    HttpFetchError,
-    safeFetch
-} from "@wlindabla/http_client/core";
+import { safeFetch } from "@wlindabla/http_client/core";
+import { HttpFetchError } from "@wlindabla/http_client/exceptions";
 
 import { InitializeUploadResponse } from "../types";
 

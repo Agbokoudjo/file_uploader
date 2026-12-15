@@ -219,8 +219,8 @@
   "release": "yarn build && changeset publish"
  },
  "dependencies": {
-  "@wlindabla/event_dispatcher": "^1.2.2",
-  "@wlindabla/http_client": "^1.2.3",
+  "@wlindabla/event_dispatcher": "^1.2.5",
+  "@wlindabla/http_client": "^3.0.0",
   "p-limit": "^7.3.0"
  },
  "devDependencies": {
