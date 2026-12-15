@@ -24,16 +24,18 @@ import {
     FinalizeUploadFailureEvent
 } from "../events";
 
-import { safeFetch } from "@wlindabla/http_client/core";
 import type { FetchResponseInterface } from "@wlindabla/http_client/contracts";
 
 import { InitializeUploadResponse } from "../types";
 
 import { InitializeUploadFailureException, FinalizeUploadFailureException } from "../exceptions";
-import { normalizeHeaders } from "../utils";
+import { normalizeHeaders, sendRequest } from "../utils";
 
 export class InitializeUploadSubscriber implements EventSubscriberInterface {
-    constructor(private readonly eventDispatcher: EventDispatcherInterface) {}
+    constructor(
+        private readonly eventDispatcher: EventDispatcherInterface,
+        private readonly httpDispatcher: EventDispatcherInterface = eventDispatcher
+    ) {}
 
     public  getSubscribedEvents(): Record<string, string | { listener: string; priority?: number | undefined; }> {
         return {
@@ -60,7 +62,7 @@ export class InitializeUploadSubscriber implements EventSubscriberInterface {
         let response: FetchResponseInterface | undefined;
 
         try {
-            response = await safeFetch({
+            response = await sendRequest(this.httpDispatcher, {
                 url: options.endpointInit,
                 methodSend: 'POST',
                 headers: normalizeHeaders(options.headers, {
@@ -133,7 +135,10 @@ export class InitializeUploadSubscriber implements EventSubscriberInterface {
 
 export class FinalizeUploadSubscriber implements EventSubscriberInterface{
 
-    constructor(private readonly eventDispatcher: EventDispatcherInterface) {}
+    constructor(
+        private readonly eventDispatcher: EventDispatcherInterface,
+        private readonly httpDispatcher: EventDispatcherInterface = eventDispatcher
+    ) {}
 
     public getSubscribedEvents(): Record<string, string | { listener: string; priority?: number | undefined; }> {
         return {
@@ -146,7 +151,7 @@ export class FinalizeUploadSubscriber implements EventSubscriberInterface{
         let response: FetchResponseInterface | undefined;
 
         try {
-            response = await safeFetch({
+            response = await sendRequest(this.httpDispatcher, {
                 url: event.endPoint,
                 methodSend: 'POST',
                 headers: normalizeHeaders(event.headers, {

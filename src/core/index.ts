@@ -17,7 +17,6 @@ import {
     FetchResponseInterface
 } from "@wlindabla/http_client/contracts";
 
-import { safeFetch } from "@wlindabla/http_client/core";
 import { HttpFetchError } from "@wlindabla/http_client/exceptions";
 
 import {
@@ -35,7 +34,8 @@ import { UploadResumeCacheInterface } from "../cache";
 import {
     FileUtils,
     createChunkFormData,
-    normalizeHeaders
+    normalizeHeaders,
+    sendRequest
 } from "../utils";
 
 import {
@@ -239,7 +239,8 @@ export class ChunkedFileUploader {
    public constructor(
        private readonly _uploadEventDispatcher: EventDispatcherInterface,
        private readonly uploadResumeData: UploadResumeCacheInterface,
-       private options: UploadOptions
+       private options: UploadOptions,
+       private readonly _httpDispatcher: EventDispatcherInterface = _uploadEventDispatcher
    ) {
      
        this._file = null;
@@ -629,7 +630,7 @@ export class ChunkedFileUploader {
         );
 
         try {
-            const response_of_server = await safeFetch({
+           const response_of_server = await sendRequest(this._httpDispatcher, {
                 url: this.endPointOptions.upload,
                 headers: normalizeHeaders(this.options.headers),
                 data: chunkFormData,

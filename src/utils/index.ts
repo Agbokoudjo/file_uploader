@@ -13,6 +13,11 @@ import {
     DEFAULT_CONFIG
 } from "../types";
 
+import { FetchRequest } from "@wlindabla/http_client/core";
+import type { FetchRequestOptions } from "@wlindabla/http_client/types";
+import type { FetchResponseInterface } from "@wlindabla/http_client/contracts";
+import type { EventDispatcherInterface } from "@wlindabla/event_dispatcher";
+
 /**
  * Converts any HeadersInit form (plain object, Headers instance or array of pairs)
  * into a plain object, which is the only form safeFetch copies correctly.
@@ -278,5 +283,29 @@ export class LinearBackoffStrategy implements RetryStrategyInterface {
 
     getDelay(attempt: number): number {
         return (attempt + 1) * 1000; // 1s, 2s, 3s...
+    }
+}
+
+/**
+ * Sends a request through FetchRequest, so that the http_client events and subscribers apply.
+ *
+ * FetchRequest replaces the `signal` option with its own one: the caller's signal
+ * is therefore bound to `request.cancel()`.
+ */
+export async function sendRequest(
+    dispatcher: EventDispatcherInterface,
+    options: FetchRequestOptions
+): Promise<FetchResponseInterface> {
+    const request = new FetchRequest(undefined, dispatcher, options);
+    const signal = options.signal;
+    const abort = () => request.cancel();
+
+    if (signal?.aborted) abort();
+    else signal?.addEventListener('abort', abort, { once: true });
+
+    try {
+        return await request.handle();
+    } finally {
+        signal?.removeEventListener('abort', abort);
     }
 }
