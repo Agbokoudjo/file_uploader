@@ -9,7 +9,7 @@
  * For more information, please feel free to contact the author.
  */
 
-import { FetchResponseInterface } from "@wlindabla/http_client";
+import type { FetchResponseInterface } from "@wlindabla/http_client/contracts";
 
 export interface UploadOptions {
     autoSave?: boolean,
@@ -17,11 +17,12 @@ export interface UploadOptions {
     speedMbps?: number;
     config?: ChunkSizeConfig;
     headers?: HeadersInit;
-    chunkOtherData?: Record<string, any>;
+    chunkOtherData?: Record<string, string | Blob>;
     metadata?: Record<string, any>;
     maxRetries?: number;
     timeout?: number;
-    initTimeout?: number;
+    initTimeout?: number; // Default: 45000
+    finalizeTimeout?: number; // Default: 120000
     headerInitialzingUpload?: HeadersInit;
     headerFinalezingUpload?: HeadersInit;
     concurrency?: number; // Default: 3
@@ -35,6 +36,7 @@ export interface InitializeUploadOptions{
     fileType: string;
     endpointInit: string | URL;
     headers?: HeadersInit;
+    timeout?: number;
 }
 
 export interface UploadEndpoints{
