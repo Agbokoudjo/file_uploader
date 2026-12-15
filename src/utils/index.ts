@@ -13,6 +13,27 @@ import {
     DEFAULT_CONFIG
 } from "../types";
 
+/**
+ * Converts any HeadersInit form (plain object, Headers instance or array of pairs)
+ * into a plain object, which is the only form safeFetch copies correctly.
+ * Header names are lowercased; custom headers override the defaults whatever their case.
+ */
+export function normalizeHeaders(
+    headers?: HeadersInit,
+    defaults: Record<string, string> = {}
+): Record<string, string> {
+    const result = new Headers({
+        'Accept': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+        ...defaults
+    });
+
+    const headersNew=new Headers(headers) ;
+    headersNew.forEach((value, name) => result.set(name, value));
+
+    return Object.fromEntries(result.entries());
+}
+
 export class FileUtils {
     static readonly MB = 1024 * 1024;
     static readonly GB = 1024 * 1024 * 1024;
@@ -108,7 +129,6 @@ export function updateProgressBarHTMLNotified(
 
         return progressBarContainer!.innerHTML;
     } else {
-        // Génération du template initial
         return `
             <div id="${progressBarId}" class="mb-2" style="width:100%;">
                 <small class="control-label text-dark fw-bolder filename-label w-100 d-block text-truncate" title="${filename}">

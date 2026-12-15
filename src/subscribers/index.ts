@@ -31,6 +31,10 @@ import { InitializeUploadResponse } from "../types";
 
 import { InitializeUploadFailureException } from "../exceptions";
 
+import {
+    normalizeHeaders
+} from "../utils";
+
 export class InitializeUploadSubscriber implements EventSubscriberInterface {
     constructor(private readonly eventDispatcher: EventDispatcherInterface) {}
 
@@ -64,10 +68,9 @@ export class InitializeUploadSubscriber implements EventSubscriberInterface {
             const response = await safeFetch({
                 url:initialzeUploadRequestOptions.endpointInit,
                 methodSend: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...initialzeUploadRequestOptions.headers
-                },
+                headers: normalizeHeaders(initialzeUploadRequestOptions.headers, {
+                    'Content-Type': 'application/json'
+                }),
                 data: {
                     fileName:initialzeUploadRequestOptions.fileName,
                     fileSize:initialzeUploadRequestOptions.fileSize,
@@ -181,10 +184,9 @@ export class FinalizeUploadSubscriber implements EventSubscriberInterface{
             const responseFinalizeUpload = await safeFetch({
                 url: event.endPoint,
                 methodSend: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...event.headers
-                },
+                headers: normalizeHeaders(event.headers, {
+                    'Content-Type': 'application/json'
+                }),
                 data: { mediaId: event.mediaId, mediaHash: event.mediaHash }
             });
 

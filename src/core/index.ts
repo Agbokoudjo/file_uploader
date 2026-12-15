@@ -34,7 +34,8 @@ import {
 import { UploadResumeCacheInterface } from "../cache";
 import {
     FileUtils,
-    createChunkFormData
+    createChunkFormData,
+    normalizeHeaders
 } from "../utils";
 
 import {
@@ -629,7 +630,7 @@ export class ChunkedFileUploader {
         try {
             const response_of_server = await safeFetch({
                 url: this.endPointOptions.upload,
-                headers: this.options.headers,
+                headers: normalizeHeaders(this.options.headers),
                 data: chunkFormData,
                 methodSend: "POST",
                 responseType: "json",
