@@ -159,3 +159,20 @@ export class UploadCancelledException extends Error {
         }
     }
 }
+
+/**
+ * Thrown when the finalize endpoint answers with a 4xx or 5xx status.
+ */
+export class FinalizeUploadFailureException extends Error {
+    constructor(
+        public readonly responseData: unknown,
+        public readonly statusResponse: number
+    ) {
+        super(`Finalize upload failed: HTTP ${statusResponse}`);
+        this.name = "FinalizeUploadFailureException";
+
+        if (Error.captureStackTrace) {
+            Error.captureStackTrace(this, FinalizeUploadFailureException);
+        }
+    }
+}

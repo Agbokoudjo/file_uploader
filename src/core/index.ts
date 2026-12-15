@@ -300,7 +300,8 @@ export class ChunkedFileUploader {
                        fileType: file.type,
                        metadata: metadata,
                        endpointInit: this.endPointOptions.init,
-                       headers: headerInitialzingUpload
+                       headers: headerInitialzingUpload,
+                       timeout: this.options.initTimeout
                    }),
                HttpFileUploaderEvents.INITIALIZE_UPLOAD
            )
@@ -881,7 +882,8 @@ export class ChunkedFileUploader {
                     this.endPointOptions.finalize,
                     mediaId,
                     fileHash,
-                 this.options.headerFinalezingUpload)
+                    this.options.headerFinalezingUpload,
+                    this.options.finalizeTimeout)
                ,
                 HttpFileUploaderEvents.FINALIZE_UPLOAD
             )

@@ -80,7 +80,8 @@ export class FinalizeUploadEvent extends BaseEvent implements ResponseEventInter
         public readonly endPoint:string|URL,
         public readonly mediaId: string,
         public readonly mediaHash: string,
-        public readonly headers?: HeadersInit
+        public readonly headers?: HeadersInit,
+        public readonly timeout?: number
     ) {
         super();
         this.fetchResponse = null;
