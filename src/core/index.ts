@@ -275,6 +275,7 @@ export class ChunkedFileUploader {
      * ```
      */
     public async upload(): Promise<void>{
+        this.resetCancellation();
         this.setState(UploadState.INITIALIZING);
 
         const { maxRetries = 3, config, speedMbps, metadata,
@@ -313,7 +314,9 @@ export class ChunkedFileUploader {
            throw error;
        }
 
+        if (this.abortController.signal.aborted) return;
         this.setState(UploadState.UPLOADING);
+
         this.startTime = Date.now();
         this.uploadedBytes = 0;
         this.uploadedChunks = 0;
@@ -332,9 +335,12 @@ export class ChunkedFileUploader {
                 0
             );
 
+            if (this.abortController.signal.aborted) return;
+
             await this.finalizeUpload(fileId, fileHash);
             
         } catch (error) {
+            if (this.abortController.signal.aborted) return;
             this.handleUploadFailure(error as Error);
             throw error;
         }
@@ -468,9 +474,12 @@ export class ChunkedFileUploader {
                 return;
                 }
 
-            while (this.isPaused) {
+            while (this.isPaused && !this.abortController.signal.aborted) {
                 await this.sleep(100);
             }
+
+            if (this.abortController.signal.aborted) return;
+
                 // Calcule où commencer dans le fichier
             const start = currentChunkIndex * chunkSize;
                 // chunkIndex=0 → start=0
@@ -554,6 +563,9 @@ export class ChunkedFileUploader {
                 );
                 return;
             } catch (error) {
+                // A cancellation is not a failure: no event, no retry
+                if (this.abortController.signal.aborted) return;
+
                 if (error instanceof ChunkUploadHttpErrorException) {
                     this._uploadEventDispatcher.dispatch(
                         new ChunkUploadHttpErrorResponseEvent(
@@ -582,6 +594,8 @@ export class ChunkedFileUploader {
                 if (attempt < maxRetries - 1) {
                     const delay = Math.pow(2, attempt) * 1000;
                     await this.sleep(delay);
+
+                    if (this.abortController.signal.aborted) return;
 
                     console.info(`Retry #${attempt + 2} in ${delay / 1000}s...`);
                 }
@@ -637,9 +651,9 @@ export class ChunkedFileUploader {
                 methodSend: "POST",
                 responseType: "json",
                 timeout: this.options.timeout ?? 60000,
-                retryCount: 2,
+                 retryCount: 1, // retries are handled by uploadChunkWithRetry
                 retryOnStatusCode: false,
-                signal: this.createChunkAbortSignal()
+                signal: this.abortController.signal
             })
             const statusResponse = response_of_server.status;
             //if the server send a response which not success with status code(>=4XX ou >=5XX)
@@ -654,14 +668,10 @@ export class ChunkedFileUploader {
 
     }
 
-    private createChunkAbortSignal(): AbortSignal {
-        const chunkController = new AbortController();
-
-        this.abortController.signal.addEventListener('abort', () => {
-            chunkController.abort();
-        });
-
-        return chunkController.signal;
+    /** A cancelled uploader must be usable again for the next upload. */
+    private resetCancellation(): void {
+        this.abortController = new AbortController();
+        this.isPaused = false;
     }
 
     private notifyProgress(
@@ -846,6 +856,8 @@ export class ChunkedFileUploader {
         const chunkSize = resumeData.chunkSize;
         this.totalChunks = Math.ceil(this.file.size / chunkSize);
 
+        this.resetCancellation();
+
         try {
             this._uploadEventDispatcher.dispatch(
                 new ResumeUploadEvent(resumeData,__message),
@@ -859,11 +871,15 @@ export class ChunkedFileUploader {
                  maxRetries,
                 resumeData.concurrency,
                 resumeData.lastChunkIndex + 1
-            )
-                ;
+            ) ;
+
+            if (this.abortController.signal.aborted) return;
+
             await this.finalizeUpload(resumeData.fileId, fileHash);
 
         } catch (error) {
+            if (this.abortController.signal.aborted) return;
+            
             this.handleUploadFailure(error as Error);
             throw error;
         }
