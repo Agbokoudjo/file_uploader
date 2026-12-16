@@ -39,7 +39,27 @@ describe('createLimiter', () => {
         await expect(b).resolves.toBe('next');
     });
 
-    it.each([0, -1, 1.5, NaN, Infinity])('rejects an invalid concurrency (%s)', (n) => {
-        expect(() => createLimiter(n)).toThrow(RangeError);
+    it.each([0, -1, 1.5, NaN, -Infinity])('rejects an invalid concurrency (%s)', (n) => {
+        expect(() => createLimiter(n)).toThrow(TypeError);
+    });
+
+    it('accepts Infinity, as p-limit does: every task starts at once', async () => {
+        const limit = createLimiter(Infinity);
+        let active = 0, peak = 0;
+        await Promise.all(Array.from({ length: 10 }, () => limit(async () => {
+            peak = Math.max(peak, ++active);
+            await delay(5);
+            active--;
+        })));
+        expect(peak).toBe(10);
+    });
+
+    it('stays fast and ordered with many queued tasks', async () => {
+        const limit = createLimiter(5);
+        const started: number[] = [];
+        const t0 = performance.now();
+        await Promise.all(Array.from({ length: 30000 }, (_, i) => limit(async () => { started.push(i); })));
+        expect(started).toEqual(Array.from({ length: 30000 }, (_, i) => i));
+        expect(performance.now() - t0).toBeLessThan(2000);
     });
 });

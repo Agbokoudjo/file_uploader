@@ -312,19 +312,32 @@ export async function sendRequest(
 
 /**
  * Runs at most `concurrency` asynchronous tasks at the same time and queues the others.
- * Same contract as the `p-limit` package, with no dependency: it only uses Promise,
- * so it works in browsers and in Node.js (CommonJS and ESM).
+ * Replaces the `p-limit` package for the `limit(task)` call only, with no dependency:
+ * it only uses Promise, so it works in browsers and in Node.js (CommonJS and ESM).
+ * Like p-limit, `Infinity` is accepted and anything else below 1 or not an integer throws a TypeError.
  */
 export function createLimiter(concurrency: number): <T>(task: () => Promise<T>) => Promise<T> {
-    if (!Number.isInteger(concurrency) || concurrency < 1) {
-        throw new RangeError('concurrency must be an integer greater than or equal to 1');
+    if (!((Number.isInteger(concurrency) || concurrency === Number.POSITIVE_INFINITY) && concurrency > 0)) {
+        throw new TypeError('Expected `concurrency` to be a number from 1 and up');
     }
 
     let active = 0;
+    // Queue read through a head index: Array.shift() is O(n) and gets slow with thousands of chunks
     const queue: Array<() => void> = [];
+    let head = 0;
 
     const startNext = (): void => {
-        if (active < concurrency) queue.shift()?.();
+        if (active >= concurrency || head >= queue.length) return;
+
+        const run = queue[head++]!;
+        if (head === queue.length) {
+            queue.length = 0;
+            head = 0;
+        } else if (head >= 1024 && head * 2 >= queue.length) {
+            queue.splice(0, head);
+            head = 0;
+        }
+        run();
     };
 
     return <T>(task: () => Promise<T>): Promise<T> =>
