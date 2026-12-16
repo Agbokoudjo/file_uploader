@@ -230,6 +230,7 @@ export class ChunkedFileUploader {
     private percentage: number;
     private uploadedChunks: number;
     private lastUploadedChunkIndex: number;  
+    private uploadedChunkIndexes: Set<number>;
 
     /**
       * @param  _uploadEventDispatcher: new BrowserEventDispatcher(), //or new NodeJSEventDispatcher() if you have an environment NodeJs
@@ -254,6 +255,7 @@ export class ChunkedFileUploader {
        this.percentage = 0;
        this.uploadedChunks = 0;
        this.lastUploadedChunkIndex = -1;  
+       this.uploadedChunkIndexes = new Set();
    }
 
     /**
@@ -321,6 +323,7 @@ export class ChunkedFileUploader {
         this.uploadedBytes = 0;
         this.uploadedChunks = 0;
         this.lastUploadedChunkIndex = -1;
+        this.uploadedChunkIndexes = new Set();
 
         const chunkSize = this.options.chunkSize || FileUtils.calculateChunkSize(file.size, speedMbps, config);
         this.totalChunks = Math.ceil(file.size / chunkSize);
@@ -331,8 +334,7 @@ export class ChunkedFileUploader {
                 fileId,
                 fileHash,
                 maxRetries,
-                concurrency,
-                0
+                concurrency
             );
 
             if (this.abortController.signal.aborted) return;
@@ -404,35 +406,38 @@ export class ChunkedFileUploader {
         fileHash: string,
         maxRetries: number,
         concurrency: number,
-        startIndex:number=0
+        skip: ReadonlySet<number> = new Set()
     ): Promise<void> {
-       try {
-         const limit = pLimit(concurrency);
-
-        // Créer toutes les promesses avec limite
+        const limit = pLimit(concurrency);
         const uploadPromises: Promise<void>[] = [];
+        let firstError: unknown;
+        let failed = false;
 
-        for (let chunkIndex = startIndex; chunkIndex < this.totalChunks; chunkIndex++) {
-            // Wrapper chaque upload dans le limiteur
-            const limitedUpload = limit(() =>
-                this.processChunk(
-                    file,
-                    chunkIndex,
-                    chunkSize,
-                    fileId,
-                    fileHash,
-                    maxRetries
-                )
-            );
+        for (let chunkIndex = 0; chunkIndex < this.totalChunks; chunkIndex++) {
+            // Chunk already received by the server (resume)
+            if (skip.has(chunkIndex)) continue;
 
-            uploadPromises.push(limitedUpload);
+            uploadPromises.push(limit(async () => {
+                // After a failure, chunks still waiting are not started
+                if (failed) return;
+                try {
+                    await this.processChunk(
+                        file,
+                        chunkIndex,
+                        chunkSize,
+                        fileId,
+                        fileHash,
+                        maxRetries
+                    );
+                } catch (error) {
+                    if (!failed) { failed = true; firstError = error; }
+                }
+            }));
         }
 
-        // Attendre que tous les chunks soient uploadés
+        // Wait for the chunks already in flight, so that the saved progress is complete
         await Promise.all(uploadPromises);
-       } catch (error) {
-           throw error;
-       }
+        if (failed) throw firstError;
     }
 
     /**
@@ -734,6 +739,7 @@ export class ChunkedFileUploader {
             uploadedChunks: this.uploadedChunks,
             lastChunkIndex: this.lastUploadedChunkIndex,
             lastBytePosition: this.uploadedBytes,
+            uploadedChunkIndexes: [...this.uploadedChunkIndexes],
             chunkSize: chunkSize,
             concurrency:this.options.concurrency || 3
         };
@@ -841,14 +847,22 @@ export class ChunkedFileUploader {
         const __message = `Resuming upload from chunk ${resumeData.lastChunkIndex + 1} ` +
             `(${resumeData.uploadedChunks} chunks already uploaded)`;
 
-        // Restore state
-        this.uploadedBytes = resumeData.lastBytePosition;
-        this.uploadedChunks = resumeData.uploadedChunks;
-        this.lastUploadedChunkIndex = resumeData.lastChunkIndex;
+                // Restore state. Data saved before 3.0.0 has no list: every chunk up to lastChunkIndex counts as uploaded.
+        const uploadedIndexes = new Set<number>(
+            resumeData.uploadedChunkIndexes
+                ?? Array.from({ length: resumeData.lastChunkIndex + 1 }, (_, i) => i)
+        );
+        this.uploadedChunkIndexes = uploadedIndexes;
+        this.uploadedChunks = uploadedIndexes.size;
+        this.lastUploadedChunkIndex = Math.max(-1, ...uploadedIndexes);
+        this.uploadedBytes = [...uploadedIndexes].reduce(
+            (bytes, index) => bytes + Math.min(this.file.size, (index + 1) * resumeData.chunkSize) - index * resumeData.chunkSize,
+            0
+        );
 
         // Calculate adjusted start time for accurate speed calculation
         const assumedSpeed = 500000; // 500 KB/s assumed
-        const timeAlreadySpent = resumeData.lastBytePosition / assumedSpeed;
+        const timeAlreadySpent = this.uploadedBytes / assumedSpeed;
         this.startTime = Date.now() - (timeAlreadySpent * 1000);
 
         const { maxRetries = 3 } = this.options;
@@ -870,7 +884,7 @@ export class ChunkedFileUploader {
                 fileHash,
                  maxRetries,
                 resumeData.concurrency,
-                resumeData.lastChunkIndex + 1
+                uploadedIndexes
             ) ;
 
             if (this.abortController.signal.aborted) return;
@@ -888,11 +902,13 @@ export class ChunkedFileUploader {
     private updateProgress(chunkSize: number, chunkIndex: number): void {
         this.uploadedBytes += chunkSize;
         this.uploadedChunks++;
+        this.uploadedChunkIndexes.add(chunkIndex);
         this.lastUploadedChunkIndex = Math.max(this.lastUploadedChunkIndex,chunkIndex);
     }
     
     private async finalizeUpload(mediaId: string, fileHash: string): Promise<void>  {
         try {
+            this.setState(UploadState.FINALIZING);
             
             const finalizeUploadEvent = await this._uploadEventDispatcher.dispatchAsync(
                 new FinalizeUploadEvent(
@@ -904,9 +920,6 @@ export class ChunkedFileUploader {
                ,
                 HttpFileUploaderEvents.FINALIZE_UPLOAD
             )
-
-            this.setState(UploadState.FINALIZING);
-
 
             const duration = (Date.now() - this.startTime) / 1000;
 

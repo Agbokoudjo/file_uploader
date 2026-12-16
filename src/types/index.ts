@@ -97,6 +97,8 @@ export interface ResumeData {
     lastBytePosition: number;
     chunkSize: number;
     concurrency: number;
+    /** Every chunk already received by the server. Absent in data saved before 3.0.0. */
+    uploadedChunkIndexes?: number[];
 }
 
 export const DEFAULT_CONFIG: Readonly<ChunkSizeConfig> = Object.freeze({
