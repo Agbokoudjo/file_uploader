@@ -1,6 +1,6 @@
 {
  "name": "@wlindabla/file_uploader",
- "version": "2.0.1",
+ "version": "3.0.0",
  "description": "A powerful, event-driven chunked file uploader for browser and Node.js.A robust, framework-agnostic TypeScript library for uploading large files in chunks with resume capability, automatic retry, and comprehensive event handling.",
  "author": {
   "name": "AGBOKOUDJO Franck",
@@ -10,8 +10,8 @@
  "license": "MIT",
  "packageManager": "yarn@4.12.0",
  "main": "./dist/cjs/index.js",
- "module": "./dist/esm/index.js",
- "types": "./dist/index.d.ts",
+ "module": "./dist/esm/index.mjs",
+ "types": "./dist/cjs/index.d.ts",
  "repository": {
   "type": "git",
   "url": "https://github.com/Agbokoudjo/file_uploader"
@@ -42,7 +42,7 @@
   ".": {
    "import": {
     "types": "./dist/esm/index.d.mts",
-    "default": "./dist/esm/index.js"
+    "default": "./dist/esm/index.mjs"
    },
    "require": {
     "types": "./dist/cjs/index.d.ts",
@@ -52,7 +52,7 @@
   "./cache": {
    "import": {
     "types": "./dist/esm/cache/index.d.mts",
-    "default": "./dist/esm/cache/index.js"
+    "default": "./dist/esm/cache/index.mjs"
    },
    "require": {
     "types": "./dist/cjs/cache/index.d.ts",
@@ -62,7 +62,7 @@
   "./core": {
    "import": {
     "types": "./dist/esm/core/index.d.mts",
-    "default": "./dist/esm/core/index.js"
+    "default": "./dist/esm/core/index.mjs"
    },
    "require": {
     "types": "./dist/cjs/core/index.d.ts",
@@ -72,7 +72,7 @@
   "./events": {
    "import": {
     "types": "./dist/esm/events/index.d.mts",
-    "default": "./dist/esm/events/index.js"
+    "default": "./dist/esm/events/index.mjs"
    },
    "require": {
     "types": "./dist/cjs/events/index.d.ts",
@@ -82,7 +82,7 @@
   "./events/chunk": {
    "import": {
     "types": "./dist/esm/events/chunk/index.d.mts",
-    "default": "./dist/esm/events/chunk/index.js"
+    "default": "./dist/esm/events/chunk/index.mjs"
    },
    "require": {
     "types": "./dist/cjs/events/chunk/index.d.ts",
@@ -92,7 +92,7 @@
   "./events/complete": {
    "import": {
     "types": "./dist/esm/events/complete/index.d.mts",
-    "default": "./dist/esm/events/complete/index.js"
+    "default": "./dist/esm/events/complete/index.mjs"
    },
    "require": {
     "types": "./dist/cjs/events/complete/index.d.ts",
@@ -102,7 +102,7 @@
   "./events/initialize": {
    "import": {
     "types": "./dist/esm/events/initialize/index.d.mts",
-    "default": "./dist/esm/events/initialize/index.js"
+    "default": "./dist/esm/events/initialize/index.mjs"
    },
    "require": {
     "types": "./dist/cjs/events/initialize/index.d.ts",
@@ -112,7 +112,7 @@
   "./events/state": {
    "import": {
     "types": "./dist/esm/events/state/index.d.mts",
-    "default": "./dist/esm/events/state/index.js"
+    "default": "./dist/esm/events/state/index.mjs"
    },
    "require": {
     "types": "./dist/cjs/events/state/index.d.ts",
@@ -122,7 +122,7 @@
   "./exceptions": {
    "import": {
     "types": "./dist/esm/exceptions/index.d.mts",
-    "default": "./dist/esm/exceptions/index.js"
+    "default": "./dist/esm/exceptions/index.mjs"
    },
    "require": {
     "types": "./dist/cjs/exceptions/index.d.ts",
@@ -132,7 +132,7 @@
   "./subscribers": {
    "import": {
     "types": "./dist/esm/subscribers/index.d.mts",
-    "default": "./dist/esm/subscribers/index.js"
+    "default": "./dist/esm/subscribers/index.mjs"
    },
    "require": {
     "types": "./dist/cjs/subscribers/index.d.ts",
@@ -142,7 +142,7 @@
   "./types": {
    "import": {
     "types": "./dist/esm/types/index.d.mts",
-    "default": "./dist/esm/types/index.js"
+    "default": "./dist/esm/types/index.mjs"
    },
    "require": {
     "types": "./dist/cjs/types/index.d.ts",
@@ -152,7 +152,7 @@
   "./utils": {
    "import": {
     "types": "./dist/esm/utils/index.d.mts",
-    "default": "./dist/esm/utils/index.js"
+    "default": "./dist/esm/utils/index.mjs"
    },
    "require": {
     "types": "./dist/cjs/utils/index.d.ts",
@@ -205,7 +205,7 @@
   "test:node": "vitest run --environment node",
   "test:browser": "vitest run --environment jsdom",
   "test:ci": "vitest run --coverage --reporter=junit --reporter=json --outputFile=test-results.json",
-  "build": "yarn cache clean && tsup",
+  "build": "tsup",
   "type-check": "tsc --noEmit",
   "lint:fix": "eslint src --ext .ts --fix",
   "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\"",
@@ -237,7 +237,7 @@
   "vitest": "^4.1.9"
  },
  "engines": {
-  "node": ">=18.0.0"
+    "node": ">=20.19.0"
  },
  "publishConfig": {
   "access": "public",

@@ -33,7 +33,7 @@ export default defineConfig([
         esbuildOptions(options) {
             options.target = 'esnext';   // forcer esbuild directement
         },
-        outExtension: () => ({ js: '.js' }),
+        outExtension: () => ({ js: '.mjs' }),
     },
     {
         entry: entries,
