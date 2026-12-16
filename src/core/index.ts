@@ -35,7 +35,8 @@ import {
     FileUtils,
     createChunkFormData,
     normalizeHeaders,
-    sendRequest
+    sendRequest,
+    createLimiter
 } from "../utils";
 
 import {
@@ -54,9 +55,6 @@ import {
 } from "../events";
 
 import { ChunkUploadHttpErrorException, FileUploadChunkError } from "../exceptions";
-
-import pLimit from 'p-limit';
-
 
 /**
  * ChunkedFileUploader
@@ -408,7 +406,7 @@ export class ChunkedFileUploader {
         concurrency: number,
         skip: ReadonlySet<number> = new Set()
     ): Promise<void> {
-        const limit = pLimit(concurrency);
+        const limit = createLimiter(concurrency);
         const uploadPromises: Promise<void>[] = [];
         let firstError: unknown;
         let failed = false;
@@ -601,8 +599,6 @@ export class ChunkedFileUploader {
                     await this.sleep(delay);
 
                     if (this.abortController.signal.aborted) return;
-
-                    console.info(`Retry #${attempt + 2} in ${delay / 1000}s...`);
                 }
             }
         }
@@ -712,12 +708,6 @@ export class ChunkedFileUploader {
                 httpResponse.status
             )
         )
-       
-        console.info(
-            `Progress: ${this.percentage}% | ` +
-            `Speed: ${FileUtils.formatBytes(speed)}/s | ` +
-            `ETA: ${estimatedTimeRemaining ? FileUtils.formatDuration(estimatedTimeRemaining) : 'Calculating...'}`
-        );
     }
 
     private sleep(ms: number): Promise<void> {
@@ -745,12 +735,6 @@ export class ChunkedFileUploader {
         };
 
         await this.uploadResumeData.setItem(`upload_${this.file.name}`, data);
-
-        console.info(
-            `Resume data saved: ${this.uploadedChunks}/${Math.ceil(this.file.size / chunkSize)} chunks, ` +
-            `last chunk index: ${this.lastUploadedChunkIndex}`
-        );
-
         return data;
     }
 

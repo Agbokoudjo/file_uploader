@@ -309,3 +309,34 @@ export async function sendRequest(
         signal?.removeEventListener('abort', abort);
     }
 }
+
+/**
+ * Runs at most `concurrency` asynchronous tasks at the same time and queues the others.
+ * Same contract as the `p-limit` package, with no dependency: it only uses Promise,
+ * so it works in browsers and in Node.js (CommonJS and ESM).
+ */
+export function createLimiter(concurrency: number): <T>(task: () => Promise<T>) => Promise<T> {
+    if (!Number.isInteger(concurrency) || concurrency < 1) {
+        throw new RangeError('concurrency must be an integer greater than or equal to 1');
+    }
+
+    let active = 0;
+    const queue: Array<() => void> = [];
+
+    const startNext = (): void => {
+        if (active < concurrency) queue.shift()?.();
+    };
+
+    return <T>(task: () => Promise<T>): Promise<T> =>
+        new Promise<T>((resolve, reject) => {
+            queue.push(() => {
+                active++;
+                // Promise.resolve().then(task) also turns a synchronous throw into a rejection
+                Promise.resolve().then(task).then(resolve, reject).finally(() => {
+                    active--;
+                    startNext();
+                });
+            });
+            startNext();
+        });
+}
