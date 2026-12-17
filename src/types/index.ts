@@ -17,6 +17,7 @@ export interface UploadOptions {
     speedMbps?: number;
     config?: ChunkSizeConfig;
     headers?: HeadersInit;
+    /** Extra fields appended to the FormData of every chunk. Protocol field names are reserved. */
     chunkOtherData?: Record<string, string | Blob>;
     metadata?: Record<string, any>;
     maxRetries?: number;
@@ -97,8 +98,10 @@ export interface ResumeData {
     lastBytePosition: number;
     chunkSize: number;
     concurrency: number;
-    /** Every chunk already received by the server. Absent in data saved before 3.0.0. */
-    uploadedChunkIndexes?: number[];
+    /** Every chunk already received by the server. */
+    uploadedChunkIndexes: number[];
+    /** `File.lastModified` at save time: used to check that the same file is resumed. */
+    lastModified: number;
 }
 
 export const DEFAULT_CONFIG: Readonly<ChunkSizeConfig> = Object.freeze({

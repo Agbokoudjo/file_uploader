@@ -5,6 +5,7 @@ import { InitializeUploadSubscriber, FinalizeUploadSubscriber } from '../src/sub
 import { FileUtils } from '../src/utils';
 import { HttpFileUploaderEvents, UploadStateChangedEvent } from '../src/events';
 import { ResumeData, UploadState } from '../src/types';
+import { InvalidResumeDataException } from '../src/exceptions';
 
 const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -34,7 +35,7 @@ function createUploader(options = {}) {
     dispatcher.addListener(HttpFileUploaderEvents.UPLOAD_STATE_CHANGED, (e: UploadStateChangedEvent) => { states.push(e.newState); });
     // 10 bytes, chunks of 3: indexes 0, 1, 2 and a short chunk 3
     const uploader = new ChunkedFileUploader(dispatcher, cache, { chunkSize: 3, concurrency: 1, maxRetries: 1, autoSave: true, ...options })
-        .withFile(new File(['0123456789'], 'a.txt'))
+        .withFile(new File(['0123456789'], 'a.txt', { lastModified: 1000 }))
         .withEndpoints({ init: 'https://api.test/init', upload: 'https://api.test/upload', finalize: 'https://api.test/finalize' });
     return { uploader, store, states };
 }
@@ -70,18 +71,42 @@ describe('resumable upload', () => {
         expect(store.get('upload_a.txt')!.uploadedChunkIndexes).toHaveLength(4);
     });
 
-    it('still reads data saved before 3.0.0 (no list of indexes)', async () => {
+    it('ignores data saved before 3.0.0 (no list of indexes): loadResumeData returns null, resumeUpload refuses', async () => {
         const sent = mockFetch();
-        const { uploader } = createUploader();
-        const legacy: ResumeData = { fileId: '42', fileName: 'a.txt', fileSize: 10, uploadedChunks: 2, lastChunkIndex: 1, lastBytePosition: 6, chunkSize: 3, concurrency: 1 };
-        await uploader.resumeUpload(legacy);
-        expect(sent).toEqual([2, 3]);
+        const { uploader, store } = createUploader();
+        const legacy = { fileId: '42', fileName: 'a.txt', fileSize: 10, uploadedChunks: 2, lastChunkIndex: 1, lastBytePosition: 6, chunkSize: 3, concurrency: 1 } as unknown as ResumeData;
+        store.set('upload_a.txt', legacy);
+        expect(await uploader.loadResumeData('a.txt')).toBeNull();
+        await expect(uploader.resumeUpload(legacy)).rejects.toBeInstanceOf(InvalidResumeDataException);
+        expect(sent).toEqual([]);
+    });
+
+    it('refuses to resume with a different file (size or last modification date)', async () => {
+        const sent = mockFetch();
+        const { uploader, store } = createUploader();
+        const data: ResumeData = { fileId: '42', fileName: 'a.txt', fileSize: 10, uploadedChunks: 1, lastChunkIndex: 0, lastBytePosition: 3, chunkSize: 3, concurrency: 1, uploadedChunkIndexes: [0], lastModified: 1000 };
+        for (const other of [{ fileSize: 11 }, { lastModified: 2000 }, { fileName: 'b.txt' }, { chunkSize: 0 }]) {
+            const bad = { ...data, ...other };
+            store.set('upload_a.txt', bad);
+            await expect(uploader.resumeUpload(bad)).rejects.toBeInstanceOf(InvalidResumeDataException);
+        }
+        expect(await uploader.loadResumeData('a.txt')).toBeNull();
+        expect(sent).toEqual([]);
+        store.set('upload_a.txt', data);
+        expect(await uploader.loadResumeData('a.txt')).toEqual(data);
+    });
+
+    it('saved data carries lastModified', async () => {
+        mockFetch([1]);
+        const { uploader, store } = createUploader({ concurrency: 2 });
+        await expect(uploader.upload()).rejects.toThrow();
+        expect(store.get('upload_a.txt')!.lastModified).toBe(1000);
     });
 
     it('counts the real bytes of a short last chunk', async () => {
         const sent = mockFetch();
         const { uploader, store } = createUploader();
-        const data: ResumeData = { fileId: '42', fileName: 'a.txt', fileSize: 10, uploadedChunks: 4, lastChunkIndex: 3, lastBytePosition: 10, chunkSize: 3, concurrency: 1, uploadedChunkIndexes: [0, 1, 2, 3] };
+        const data: ResumeData = { fileId: '42', fileName: 'a.txt', fileSize: 10, uploadedChunks: 4, lastChunkIndex: 3, lastBytePosition: 10, chunkSize: 3, concurrency: 1, uploadedChunkIndexes: [0, 1, 2, 3], lastModified: 1000 };
         await uploader.resumeUpload(data);
         expect(sent).toEqual([]);
         expect(store.size).toBe(0);

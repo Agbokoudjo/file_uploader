@@ -176,3 +176,18 @@ export class FinalizeUploadFailureException extends Error {
         }
     }
 }
+
+/**
+ * Thrown by resumeUpload when the saved data cannot be trusted
+ * (different file, or data saved before 3.0.0).
+ */
+export class InvalidResumeDataException extends Error {
+    constructor(public readonly reason: string) {
+        super(`Cannot resume upload: ${reason}`);
+        this.name = "InvalidResumeDataException";
+
+        if (Error.captureStackTrace) {
+            Error.captureStackTrace(this, InvalidResumeDataException);
+        }
+    }
+}

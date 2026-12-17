@@ -161,8 +161,15 @@ export interface ChunkFormDataOptions {
     fileName: string;
     fileSize: number;
     fileHash: string;
+    /** Extra fields (UploadOptions.chunkOtherData). Must not reuse a protocol field name. */
     metadata?: Record<string, string | Blob>;
 }
+
+/** Field names written by the library: extra data may not override them. */
+export const RESERVED_CHUNK_FIELDS: ReadonlySet<string> = new Set([
+    'chunk', 'chunkIndex', 'chunkSize', 'totalChunks',
+    'fileName', 'fileSize', 'fileHash', 'mediaId'
+]);
 
 /**
  * Creates FormData for uploading a single file chunk.
@@ -204,8 +211,12 @@ export function createChunkFormData(
     formData.append('mediaId', options.mediaId);
 
     // Optional additional data
-    if (options.metadata) {
-        for (const [key, value] of Object.entries(options.metadata)) {
+    const metadata=options.metadata ;
+    if (metadata) {
+        for (const [key, value] of Object.entries(metadata)) {
+            if (RESERVED_CHUNK_FIELDS.has(key)) {
+                throw new TypeError(`"${key}" is reserved and cannot be used in chunkOtherData`);
+            }
             if (typeof value === 'string' || value instanceof Blob) {
                 formData.append(key, value);
             }

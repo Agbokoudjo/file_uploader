@@ -54,7 +54,7 @@ import {
     UploadMediaCompleteEvent
 } from "../events";
 
-import { ChunkUploadHttpErrorException, FileUploadChunkError } from "../exceptions";
+import { ChunkUploadHttpErrorException, FileUploadChunkError, InvalidResumeDataException } from "../exceptions";
 
 /**
  * ChunkedFileUploader
@@ -640,7 +640,8 @@ export class ChunkedFileUploader {
                 fileSize: media.size,
                 fileName: media.name,
                 fileHash: fileHash,
-                totalChunks: totalChunks
+                totalChunks: totalChunks,
+                metadata: this.options.chunkOtherData
             }
         );
 
@@ -731,6 +732,7 @@ export class ChunkedFileUploader {
             lastChunkIndex: this.lastUploadedChunkIndex,
             lastBytePosition: this.uploadedBytes,
             uploadedChunkIndexes: [...this.uploadedChunkIndexes],
+            lastModified: this.file.lastModified,
             chunkSize: chunkSize,
             concurrency:this.options.concurrency || 3
         };
@@ -805,7 +807,9 @@ export class ChunkedFileUploader {
     */
     async loadResumeData(fileName: string): Promise<ResumeData | null> {
         try {
-            return await this.uploadResumeData.getItem(`upload_${fileName}`);
+            const data = await this.uploadResumeData.getItem(`upload_${fileName}`);
+            // Untrusted data (other file, saved before 3.0.0) is treated as "nothing saved": start a new upload
+            return data && this.getResumeDataProblem(data) === null ? data : null;
         } catch (error) {
             // The cache rejects with NOT_FOUND when nothing was saved: this is the normal case
             if ((error as { code?: string } | null)?.code !== 'NOT_FOUND') {
@@ -822,14 +826,17 @@ export class ChunkedFileUploader {
     * @returns Upload result
     */
     public async resumeUpload(resumeData: ResumeData): Promise<void> {
+        const problem = this.getResumeDataProblem(resumeData);
+        if (problem !== null) {
+            throw new InvalidResumeDataException(problem);
+        }
+
         const __message = `Resuming upload from chunk ${resumeData.lastChunkIndex + 1} ` +
             `(${resumeData.uploadedChunks} chunks already uploaded)`;
 
                 // Restore state. Data saved before 3.0.0 has no list: every chunk up to lastChunkIndex counts as uploaded.
-        const uploadedIndexes = new Set<number>(
-            resumeData.uploadedChunkIndexes
-                ?? Array.from({ length: resumeData.lastChunkIndex + 1 }, (_, i) => i)
-        );
+                // Restore state
+        const uploadedIndexes = new Set<number>(resumeData.uploadedChunkIndexes);
         this.uploadedChunkIndexes = uploadedIndexes;
         this.uploadedChunks = uploadedIndexes.size;
         this.lastUploadedChunkIndex = Math.max(-1, ...uploadedIndexes);
@@ -875,6 +882,25 @@ export class ChunkedFileUploader {
             this.handleUploadFailure(error as Error);
             throw error;
         }
+    }
+
+    /** Returns why saved data cannot be used with the current file, or null when it can. */
+    private getResumeDataProblem(data: ResumeData): string | null {
+        if (!Array.isArray(data.uploadedChunkIndexes)) {
+            return 'saved data has no uploadedChunkIndexes (saved before 3.0.0)';
+        }
+
+        if (!Number.isInteger(data.chunkSize) || data.chunkSize <= 0) {
+            return 'invalid chunkSize';
+        }
+
+        if (data.fileName !== this.file.name
+            || data.fileSize !== this.file.size
+            || data.lastModified !== this.file.lastModified) {
+            return 'saved data belongs to a different file (name, size or last modification date differ)';
+        }
+        
+        return null;
     }
 
     private updateProgress(chunkSize: number, chunkIndex: number): void {
