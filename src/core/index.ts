@@ -760,9 +760,7 @@ export class ChunkedFileUploader {
 
     private handleUploadFailure(error: Error): void {
         this.setState(UploadState.FAILED);
-
         this._uploadEventDispatcher.dispatch(error, HttpFileUploaderEvents.DOWNLOAD_MEDIA_FAILURE);
-        console.error('Upload failed:', error);
     }
 
     public cancel(): void {
@@ -807,17 +805,12 @@ export class ChunkedFileUploader {
     */
     async loadResumeData(fileName: string): Promise<ResumeData | null> {
         try {
-            const data = await this.uploadResumeData.getItem(`upload_${fileName}`);
-
-            if (data) {
-                console.info(
-                    `Resume data loaded: ${data.uploadedChunks} chunks uploaded, ` +
-                    `last index: ${data.lastChunkIndex}`
-                );
-            }
-            return data;
+            return await this.uploadResumeData.getItem(`upload_${fileName}`);
         } catch (error) {
-            console.warn(`No resume data found for ${fileName}`);
+            // The cache rejects with NOT_FOUND when nothing was saved: this is the normal case
+            if ((error as { code?: string } | null)?.code !== 'NOT_FOUND') {
+                console.warn(`Could not read resume data for ${fileName}`, error);
+            }
             return null;
         }
     }
