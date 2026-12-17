@@ -706,8 +706,9 @@ export class ChunkedFileUploader {
                 progress,
                 httpResponse.data,
                 httpResponse.status
-            )
-        )
+            ),
+            HttpFileUploaderEvents.MEDIA_CHUNK_UPLOAD_SUCCESS
+        );
     }
 
     private sleep(ms: number): Promise<void> {

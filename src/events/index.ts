@@ -67,7 +67,7 @@ export abstract class HttpFileUploaderEvents {
     /** Dispatched when a chunk upload starts */
     static readonly MEDIA_CHUNK_UPLOAD_STARTED = "mediaChunkUploadStarted";
 
-    /** Dispatched when a chunk is uploaded successfully */
+    /** Dispatched each time a chunk is uploaded successfully, with an UploadProgressEvent */
     static readonly MEDIA_CHUNK_UPLOAD_SUCCESS = "mediaChunkUploadSuccess";
 
     /** Dispatched when a chunk upload fails */
@@ -76,7 +76,7 @@ export abstract class HttpFileUploaderEvents {
     /** Dispatched when the server returns an HTTP error for a chunk */
     static readonly MEDIA_CHUNK_UPLOAD_HTTP_ERROR_RESPONSE = "mediaChunkUploadHttpErrorResponse";
 
-    /** Dispatched to provide the status of a chunk */
+    /** @deprecated Never dispatched. Use MEDIA_CHUNK_UPLOAD_SUCCESS to follow the progress. */
     static readonly MEDIA_CHUNK_UPLOAD_STATUS = "mediaChunkUploadStatus";
 
     /** Dispatched when maximum retry attempts are exceeded for a chunk */
@@ -97,20 +97,26 @@ export abstract class HttpFileUploaderEvents {
     /** Dispatched when the upload state changes */
     static readonly UPLOAD_STATE_CHANGED = "uploadStateChanged";
 
-    /** Dispatched when the upload completes successfully */
+    /** Dispatched when the upload completes successfully. Historical name: it is an upload, not a download. */
     static readonly DOWNLOAD_MEDIA_COMPLETE = "downloadMediaComplete";
 
-    /** Dispatched when the upload fails completely */
+    /** Same event as DOWNLOAD_MEDIA_COMPLETE, under a clearer name */
+    static readonly UPLOAD_COMPLETE = "downloadMediaComplete";
+
+    /** Dispatched when the upload fails completely. Historical name: it is an upload, not a download. */
     static readonly DOWNLOAD_MEDIA_FAILURE = "downloadMediaFailure";
 
-    /** Dispatched when the upload resumes from a saved state */
+    /** Same event as DOWNLOAD_MEDIA_FAILURE, under a clearer name */
+    static readonly UPLOAD_FAILURE = "downloadMediaFailure";
+
+    /** @deprecated Never dispatched. Use MEDIA_CHUNK_UPLOAD_RESUME. */
     static readonly DOWNLOAD_MEDIA_RESUME = "downloadMediaResume";
 
     static readonly FINALIZE_UPLOAD = "finalizeUpload";
 
     static readonly FINALIZE_UPLOAD_FAILURE = "finalizeUploadFailure";
 
-    /** Dispatched when media metadata is saved successfully */
+    /** @deprecated Never dispatched by this library. */
     static readonly MEDIA_METADATA_SAVE_SUCCESS = "mediaMetadataSaveSuccess";
 
     private constructor() {

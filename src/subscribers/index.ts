@@ -124,7 +124,7 @@ export class InitializeUploadSubscriber implements EventSubscriberInterface {
 
             // Every failure is announced: network, HTTP status and invalid response
             this.eventDispatcher.dispatch(
-                new InitializeUploadFailureEvent(failure, response?.status, response?.data),
+                new InitializeUploadFailureEvent(failure, response?.status, response?.data, response?.data, response === undefined),
                 HttpFileUploaderEvents.INITIALIZE_UPLOAD_FAILURE
             );
 
@@ -172,7 +172,7 @@ export class FinalizeUploadSubscriber implements EventSubscriberInterface{
             const failure = error instanceof Error ? error : new Error(String(error));
 
             this.eventDispatcher.dispatch(
-                new FinalizeUploadFailureEvent(failure, response?.status, response?.data),
+                new FinalizeUploadFailureEvent(failure, response?.status, response?.data, response?.data, response === undefined),
                 HttpFileUploaderEvents.FINALIZE_UPLOAD_FAILURE
             );
 
