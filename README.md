@@ -9,6 +9,7 @@
   - [📖 Table of Contents](#-table-of-contents)
   - [Overview](#overview)
   - [Features](#features)
+  - [What's New in 3.0.0](#whats-new-in-300)
   - [Installation](#installation)
   - [Requirements](#requirements)
   - [Quick Start](#quick-start)
@@ -62,6 +63,7 @@
       - [`ResumeUploadEvent`](#resumeuploadevent)
 - [Subscribers — Upload Lifecycle Handlers](#subscribers--upload-lifecycle-handlers)
   - [⚠️ Important — You Must Register the Subscribers](#️-important--you-must-register-the-subscribers)
+  - [One Dispatcher for the Whole Application](#one-dispatcher-for-the-whole-application)
   - [Registration](#registration)
     - [Browser Environment](#browser-environment)
     - [Node.js Environment](#nodejs-environment)
@@ -152,6 +154,25 @@ in **Node.js** (server-to-server transfers), with full TypeScript support.
 
 ---
 
+## What's New in 3.0.0
+
+Version 3.0.0 is built on `@wlindabla/http_client` 3 and contains breaking changes.
+The full list, with before/after code, is in [MIGRATION.md](./MIGRATION.md) and [CHANGELOG.md](./CHANGELOG.md).
+
+- 🔌 **All requests go through `FetchRequest`.** Init, chunks and finalize fire the http_client events
+  (`REQUEST`, `BEFORE_SEND`, `RESPONSE`, `ERROR`, `TERMINATE`). You can plug authentication, logging, rate limiting,
+  idempotency keys, mocks or your own subscribers and listeners. See [HTTP layer and authentication](#http-layer-and-authentication).
+- 🔑 **Token refresh** with `AuthSubscriber` and `AuthRefreshSubscriber` instead of a static header.
+- 🛑 **Reliable `cancel()`**: in-flight requests are aborted, `upload()` resolves, the instance can be reused.
+- ♻️ **Exact resume**: only the missing chunks are sent, the file identity is checked, and saved progress is removed after success.
+- ⏱️ **`finalizeTimeout`** and a single finalize attempt, with a typed `FinalizeUploadFailureException`.
+- 📦 **Typed events** (`ChunkUploadFailedEvent`, `isNetworkError`, `responseData`) and clearer names (`UPLOAD_COMPLETE`, `UPLOAD_FAILURE`).
+- 📎 **`chunkOtherData`** really is appended to every chunk.
+- 🌍 **Works in Node.js**: the file hash no longer depends on `FileReader`.
+- 🧹 **Silent by default** (no `console` output during normal operation) and **`p-limit` removed** (internal limiter).
+
+---
+
 ## Installation
 
 ```bash
@@ -183,13 +204,18 @@ pnpm add @wlindabla/file_uploader @wlindabla/http_client @wlindabla/event_dispat
 ### Browser (Minimal Example)
 
 ```typescript
+import { ChunkedFileUploader } from '@wlindabla/file_uploader/core';
+
 import {
-  ChunkedFileUploader,
   HttpFileUploaderEvents,
-  UploadStateChangedEvent,
   UploadProgressEvent,
   UploadMediaCompleteEvent
 } from '@wlindabla/file_uploader/events';
+
+import {
+  InitializeUploadSubscriber,
+  FinalizeUploadSubscriber
+} from '@wlindabla/file_uploader/subscribers';
 
 import { BrowserEventDispatcher } from '@wlindabla/event_dispatcher';
 
@@ -209,8 +235,11 @@ class LocalStorageCache {
   }
 }
 
-// 2. Create the event dispatcher
+// 2. Create the event dispatcher ONCE for the whole application and register the subscribers
+//    (see "One Dispatcher for the Whole Application")
 const dispatcher = new BrowserEventDispatcher();
+dispatcher.addSubscriber(new InitializeUploadSubscriber(dispatcher));
+dispatcher.addSubscriber(new FinalizeUploadSubscriber(dispatcher));
 
 // 3. Listen to upload events
 dispatcher.addListener(
@@ -327,10 +356,10 @@ new ChunkedFileUploader(
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `uploadEventDispatcher` | `EventDispatcherInterface` | ✅ | Dispatcher for upload lifecycle events |
+| `uploadEventDispatcher` | `EventDispatcherInterface` | ✅ | Dispatcher for upload lifecycle events. Create it once at application startup and reuse it |
 | `uploadResumeData` | `UploadResumeCacheInterface` | ✅ | Cache implementation for resumable uploads |
 | `options` | `UploadOptions` | ✅ | Upload configuration options |
-| `httpDispatcher` | `EventDispatcherInterface` | ❌ | Dispatcher used for the HTTP requests (init, chunks, finalize). See [HTTP layer and authentication](#http-layer-and-authentication) |
+| `httpDispatcher` | `EventDispatcherInterface` | ❌ | Dispatcher that receives the http_client events of the init, chunk and finalize requests. Defaults to `uploadEventDispatcher`, which is what you want in most applications: **one dispatcher for the whole application**. See [One Dispatcher for the Whole Application](#one-dispatcher-for-the-whole-application) and [HTTP layer and authentication](#http-layer-and-authentication) |
 
 #### Methods
 
@@ -1058,6 +1087,55 @@ HTTP communication phases of the upload lifecycle:
 Unlike regular event listeners, subscribers are **not auto-registered**.
 You are responsible for adding them to your dispatcher instance.
 **If you forget to register them, the upload will fail silently.**
+
+---
+
+## One Dispatcher for the Whole Application
+
+Create **one dispatcher instance when your application starts** and reuse it everywhere:
+for every `ChunkedFileUploader`, for the two subscribers, and for your own listeners.
+Do not create a new dispatcher for each upload.
+
+```typescript
+// dispatcher.ts — created once, imported everywhere
+
+// Browser
+import { BrowserEventDispatcher } from '@wlindabla/event_dispatcher';
+export const dispatcher = new BrowserEventDispatcher();
+
+// Node.js
+// import { NodeEventDispatcher } from '@wlindabla/event_dispatcher';
+// export const dispatcher = new NodeEventDispatcher();
+```
+
+```typescript
+// bootstrap.ts — executed once at startup
+import { dispatcher } from './dispatcher';
+import { InitializeUploadSubscriber, FinalizeUploadSubscriber } from '@wlindabla/file_uploader/subscribers';
+
+dispatcher.addSubscriber(new InitializeUploadSubscriber(dispatcher));
+dispatcher.addSubscriber(new FinalizeUploadSubscriber(dispatcher));
+// add AuthSubscriber, LoggerSubscriber, your own listeners... here as well
+```
+
+```typescript
+// anywhere in the application
+import { dispatcher } from './dispatcher';
+
+const uploader = new ChunkedFileUploader(dispatcher, cache, options);
+```
+
+Why a single instance:
+- the subscribers and listeners are registered once, not once per upload;
+- authentication, logging and rate limiting (http_client subscribers) apply to all requests of the application;
+- the whole application listens to upload events in one place.
+
+Several uploaders can share the dispatcher. Their events arrive on the same listeners, so tell them
+apart with the data carried by the event if you upload several files at once.
+
+The same dispatcher carries two families of events: the **upload events** (`HttpFileUploaderEvents.*`) and
+the **HTTP events** of the requests that the upload sends (`HttpClientEvents.*`). To keep them apart,
+see [a separate dispatcher for HTTP](#a-separate-dispatcher-for-http).
 
 ---
 
@@ -1806,32 +1884,115 @@ async function startOrResumeUpload(file: File) {
 ### HTTP layer and authentication
 
 Init, chunk and finalize requests all go through `FetchRequest` from `@wlindabla/http_client`.
-Its events and subscribers therefore apply to the upload: `AuthSubscriber`, `AuthRefreshSubscriber`,
-`LoggerSubscriber`, `RateLimitSubscriber`, `IdempotencyKeySubscriber`...
+Each request fires the http_client events on the dispatcher you gave to `ChunkedFileUploader`
+(the `httpDispatcher` argument, which is the same dispatcher by default):
+
+| Constant | Value | When | Typical use |
+|----------|-------|------|-------------|
+| `HttpClientEvents.REQUEST` | `"http_client.request"` | Before the request is prepared | Rewrite the URL, answer with a mock, block a request |
+| `HttpClientEvents.BEFORE_SEND` | `"http_client.before_send"` | Just before `fetch` | Add headers, authentication, idempotency key |
+| `HttpClientEvents.RESPONSE` | `"http_client.response"` | A response was received | Refresh a token and replay, read headers, record metrics |
+| `HttpClientEvents.ERROR` | `"http_client.error"` | The request failed | Translate or recover from an error |
+| `HttpClientEvents.TERMINATE` | `"http_client.terminate"` | After the response is processed (success or error) | Timing, logging, cleanup |
+
+`HttpClientEvents` and the event classes (`FetchBeforeSendEvent`, `FetchResponseEvent`...) are exported by
+`@wlindabla/http_client/events`. Every chunk fires them too, so a listener runs once per chunk.
+
+#### Ready-made subscribers
+
+`@wlindabla/http_client` ships opt-in subscribers. Register the ones you need on the dispatcher:
+`AuthSubscriber`, `AuthRefreshSubscriber`, `LoggerSubscriber`, `RateLimitSubscriber`, `IdempotencyKeySubscriber`,
+`CircuitBreakerSubscriber`, `CacheSubscriber`, `DeduplicationSubscriber`, `ScopingSubscriber`, `MockResponseSubscriber`.
 
 ```typescript
-import { AuthSubscriber } from '@wlindabla/http_client';
+import { AuthSubscriber, AuthRefreshSubscriber, LoggerSubscriber } from '@wlindabla/http_client';
 
 dispatcher.addSubscriber(new AuthSubscriber({
   token: () => localStorage.getItem('access_token'),   // read at every request
   origins: ['https://api.example.com']                  // never send the token elsewhere
 }));
+dispatcher.addSubscriber(new LoggerSubscriber(console));
 ```
 
-By default one dispatcher serves the upload events and the HTTP requests. To keep HTTP subscribers
-away from the upload events (for example a `RateLimitSubscriber` that must not throttle chunks),
-pass a separate dispatcher as 4th argument, and as 2nd argument of the subscribers:
+Check the http_client documentation for the options of each subscriber.
+A subscriber that limits the rate (`RateLimitSubscriber`) also applies to chunks:
+use [a separate dispatcher](#a-separate-dispatcher-for-http) if you only want it on some requests.
+
+#### Your own listener
+
+Add a listener on the dispatcher, at any time, for example to send an application header on every
+upload request:
 
 ```typescript
-const uploadDispatcher = new BrowserEventDispatcher(document);
-const httpDispatcher = new BrowserEventDispatcher(new EventTarget());
+import { HttpClientEvents, FetchBeforeSendEvent } from '@wlindabla/http_client/events';
+
+dispatcher.addListener(HttpClientEvents.BEFORE_SEND, (event: FetchBeforeSendEvent) => {
+  event.mergeFetchOptions({ headers: { 'X-App-Version': '1.2.3' } });
+});
+```
+
+To tell the requests apart, read the URL with `event.getUrl()`:
+
+```typescript
+dispatcher.addListener(HttpClientEvents.BEFORE_SEND, (event: FetchBeforeSendEvent) => {
+  if (String(event.getUrl()).endsWith('/finalize')) {
+    event.mergeFetchOptions({ headers: { 'X-Step': 'finalize' } });
+  }
+});
+```
+
+#### Your own subscriber
+
+A subscriber groups several listeners in a class, as in Symfony:
+
+```typescript
+import type { EventSubscriberInterface } from '@wlindabla/event_dispatcher';
+import { HttpClientEvents, FetchBeforeSendEvent, TerminateEvent } from '@wlindabla/http_client/events';
+
+class UploadAuditSubscriber implements EventSubscriberInterface {
+  getSubscribedEvents() {
+    return {
+      [HttpClientEvents.BEFORE_SEND]: 'onBeforeSend',
+      [HttpClientEvents.TERMINATE]: 'onTerminate'
+    };
+  }
+
+  onBeforeSend(event: FetchBeforeSendEvent) {
+    console.log('sending', String(event.getUrl()));
+  }
+
+  onTerminate(_event: TerminateEvent) {
+    console.log('request finished');
+  }
+}
+
+dispatcher.addSubscriber(new UploadAuditSubscriber());
+```
+
+#### A separate dispatcher for HTTP
+
+By default one dispatcher serves the upload events and the HTTP requests. To keep the HTTP subscribers
+away from the upload events (for example a `RateLimitSubscriber` that must not throttle chunks),
+pass a second dispatcher as 4th argument of `ChunkedFileUploader`, and as 2nd argument of the two subscribers.
+Create it once at startup too:
+
+```typescript
+// created once, like the main dispatcher
+export const dispatcher = new BrowserEventDispatcher(document);
+export const httpDispatcher = new BrowserEventDispatcher(new EventTarget());
+
 httpDispatcher.addSubscriber(new AuthSubscriber({ token: () => getToken(), origins: ['https://api.example.com'] }));
 
-uploadDispatcher.addSubscriber(new InitializeUploadSubscriber(uploadDispatcher, httpDispatcher));
-uploadDispatcher.addSubscriber(new FinalizeUploadSubscriber(uploadDispatcher, httpDispatcher));
+dispatcher.addSubscriber(new InitializeUploadSubscriber(dispatcher, httpDispatcher));
+dispatcher.addSubscriber(new FinalizeUploadSubscriber(dispatcher, httpDispatcher));
 
-const uploader = new ChunkedFileUploader(uploadDispatcher, cache, options, httpDispatcher);
+const uploader = new ChunkedFileUploader(dispatcher, cache, options, httpDispatcher);
 ```
+
+`AuthRefreshSubscriber` must be registered on the dispatcher that sends the request (`httpDispatcher` here),
+because it replays the request through it.
+
+#### Authentication
 
 A static `Authorization` header in `headers` is sent unchanged for the whole upload: when the token
 expires, every chunk fails. Let `AuthSubscriber` and `AuthRefreshSubscriber` provide and refresh it.

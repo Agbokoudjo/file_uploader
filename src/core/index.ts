@@ -830,8 +830,7 @@ export class ChunkedFileUploader {
         const __message = `Resuming upload from chunk ${resumeData.lastChunkIndex + 1} ` +
             `(${resumeData.uploadedChunks} chunks already uploaded)`;
 
-                // Restore state. Data saved before 3.0.0 has no list: every chunk up to lastChunkIndex counts as uploaded.
-                // Restore state
+        // Restore state
         const uploadedIndexes = new Set<number>(resumeData.uploadedChunkIndexes);
         this.uploadedChunkIndexes = uploadedIndexes;
         this.uploadedChunks = uploadedIndexes.size;
