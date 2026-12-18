@@ -9,7 +9,7 @@
  * For more information, please feel free to contact the author.
  */
 
-import {
+import type {
     EventSubscriberInterface,
     EventDispatcherInterface
 } from "@wlindabla/event_dispatcher";

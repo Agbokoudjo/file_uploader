@@ -5,7 +5,7 @@
 Adapts the library to `@wlindabla/http_client` 3.0.0. This release contains breaking changes: see [MIGRATION.md](./MIGRATION.md).
 
 ### Breaking changes
-- Requires `@wlindabla/http_client` ^3.0.0 and `@wlindabla/event_dispatcher` ^1.2.x. Node >= 18.
+- Requires `@wlindabla/http_client` ^3.0.0 and `@wlindabla/event_dispatcher` ^1.2.x. Node >= 20.
 - Init, chunk and finalize requests now go through `FetchRequest`: http_client events and subscribers apply to them.
 - `upload()` rejects with `FinalizeUploadFailureException` when finalize fails (HTTP error or network). Single attempt.
 - `cancel()` no longer rejects and emits no failure event. State becomes `CANCELLED`.
@@ -33,6 +33,7 @@ Adapts the library to `@wlindabla/http_client` 3.0.0. This release contains brea
 - `UploadState` and `DEFAULT_CONFIG` are exported at runtime (`export type *` erased them).
 
 ### Fixed
+- `FileUtils.generateFileHash` used `FileReader`, which does not exist in Node.js: any upload from Node.js failed with `ReferenceError`. It now uses `Blob.arrayBuffer()`.
 - Headers given as `Headers` instances or arrays of pairs are normalized to a plain object.
 - A failing init always dispatches `INITIALIZE_UPLOAD_FAILURE` and rethrows the real error.
 - Resume computed uploaded bytes from a fixed chunk size; it now uses real chunk sizes.

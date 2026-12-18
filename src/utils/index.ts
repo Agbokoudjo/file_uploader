@@ -94,26 +94,24 @@ export class FileUtils {
         return config.defaultChunkSizeMB * this.MB;
     }
 
-    static generateFileHash(file: File|Blob): Promise<string> {
-        return new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = async (e) => {
-                try {
-                    const buffer = e.target?.result as ArrayBuffer;
-                    const hashBuffer = await crypto.subtle.digest('SHA-256', buffer.slice(0, 1024 * 1024));
-                    const hashArray = Array.from(new Uint8Array(hashBuffer));
-                    const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-                    resolve(hashHex);
-                } catch (error) {
-                    reject(error);
-                }
-            };
-            reader.onerror = reject;
-            reader.readAsArrayBuffer(file.slice(0, 1024 * 1024)); // Hash first 1MB
-        });
+    static async generateFileHash(file: File | Blob): Promise<string> {
+        // Blob.arrayBuffer() exists in browsers and in Node.js (FileReader does not exist in Node.js)
+        const buffer = await file.slice(0, 1024 * 1024).arrayBuffer(); // Hash first 1MB
+        const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
+        return Array.from(new Uint8Array(hashBuffer))
+            .map(b => b.toString(16).padStart(2, '0'))
+            .join('');
     }
 }
 
+/**
+ * this function only are navigator environnement
+ * @param progress 
+ * @param media_id 
+ * @param filename 
+ * @param providerName 
+ * @returns 
+ */
 export function updateProgressBarHTMLNotified(
     progress: number,
     media_id: number,

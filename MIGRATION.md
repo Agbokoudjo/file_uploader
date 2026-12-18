@@ -4,7 +4,7 @@
 ```
 yarn add @wlindabla/file_uploader@^3.0.0 @wlindabla/http_client@^3.0.0 @wlindabla/event_dispatcher@^1.2.5
 ```
-Node 18 or later. If you import `HttpFetchError` yourself, use `@wlindabla/http_client/exceptions` (no longer exported from `/core`).
+Node 20 or later (Node 18 is end of life; the global `crypto` and `File` are only available from Node 20). If you import `HttpFetchError` yourself, use `@wlindabla/http_client/exceptions` (no longer exported from `/core`).
 
 ## 2. Authentication
 Do not put a static `Authorization` header in the options: it goes stale. Register `AuthSubscriber` (and `AuthRefreshSubscriber`) from http_client on the dispatcher. They apply to init, chunks and finalize.
