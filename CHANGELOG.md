@@ -13,6 +13,7 @@ Adapts the library to `@wlindabla/http_client` 3.0.0. This release contains brea
 - The progress event is dispatched under `MEDIA_CHUNK_UPLOAD_SUCCESS` (before: the class name `UploadProgressEvent`).
 - ESM build is emitted as `.mjs`; `types` points to `./dist/cjs/index.d.ts`.
 - `p-limit` is no longer a dependency.
+- `UploadCancelledException` is removed: it was never thrown since `cancel()` resolves `upload()`.
 - `UploadResumeCacheInterface.getItem` returns `Promise<ResumeData | null>`: it resolves `null` when nothing is saved instead of rejecting with `NOT_FOUND`. Custom adapters should do the same; a rejection is now treated as a real error (a warning is logged).
 - `DefaultUploadResumeCacheAdapter.setItem` rejects data without `uploadedChunkIndexes` (array of non-negative integers) or `lastModified`.
 - Event names: `DOWNLOAD_MEDIA_COMPLETE` and `DOWNLOAD_MEDIA_FAILURE` are removed. Use `UPLOAD_COMPLETE` (`"uploadComplete"`) and `UPLOAD_FAILURE` (`"uploadFailure"`). The string values changed too.
@@ -22,6 +23,7 @@ Adapts the library to `@wlindabla/http_client` 3.0.0. This release contains brea
 - Resume checks that the file is the same (name, size, `lastModified`).
 
 ### Added
+- Saved resume data is removed after a successful upload. `UploadResumeCacheInterface.removeItem?(key)` is optional; `DefaultUploadResumeCacheAdapter` already has it.
 - `finalizeTimeout` (default 120000) and `initTimeout` (default 45000) options.
 - Optional 4th constructor argument `httpDispatcher` on `ChunkedFileUploader`, optional 2nd argument on the init/finalize subscribers.
 - `FinalizeUploadFailureException`, `normalizeHeaders`, `sendRequest`, `createLimiter`.

@@ -447,8 +447,6 @@ export class ChunkedFileUploader {
      * @param fileId - Server-provided file/session ID
      * @param fileHash - SHA-256 hash of the file
      * @param maxRetries - Maximum number of retry attempts
-     * 
-     * @throws {UploadCancelledException} If upload is cancelled
      * @throws {FileUploadChunkError} If chunk upload fails after all retries
      */
     private async processChunk(
@@ -882,6 +880,16 @@ export class ChunkedFileUploader {
         }
     }
 
+    /** Removes the saved progress of a finished upload. A cache failure never fails the upload. */
+    private async clearResumeData(): Promise<void> {
+        if (typeof this.uploadResumeData.removeItem !== 'function') return;
+        try {
+            await this.uploadResumeData.removeItem(`upload_${this.file.name}`);
+        } catch (error) {
+            console.warn(`Could not remove resume data for ${this.file.name}`, error);
+        }
+    }
+
     /** Returns why saved data cannot be used with the current file, or null when it can. */
     private getResumeDataProblem(data: ResumeData): string | null {
         if (!Array.isArray(data.uploadedChunkIndexes)) {
@@ -936,6 +944,7 @@ export class ChunkedFileUploader {
             };
 
             this.setState(UploadState.COMPLETED);
+            await this.clearResumeData();
 
             this._uploadEventDispatcher.dispatch(
                 new UploadMediaCompleteEvent(uploadResult),HttpFileUploaderEvents.UPLOAD_COMPLETE

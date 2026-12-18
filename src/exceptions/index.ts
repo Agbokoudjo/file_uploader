@@ -143,23 +143,6 @@ export class FileUploadChunkError extends Error {
     }
 }
 
-
-export class UploadCancelledException extends Error {
-    constructor(
-        public readonly chunkIndex: number,
-        public readonly totalChunks: number,
-        public readonly uploadedBytes: number,
-        message: string
-    ) {
-        super(message);
-        this.name = "UploadCancelledException";
-
-        if (Error.captureStackTrace) {
-            Error.captureStackTrace(this, UploadCancelledException);
-        }
-    }
-}
-
 /**
  * Thrown when the finalize endpoint answers with a 4xx or 5xx status.
  */

@@ -47,5 +47,11 @@ If you listen with a raw string, update it too: `"downloadMediaComplete"` become
 ## 5b. Custom resume cache
 `getItem(key)` must resolve `null` when nothing is saved (2.x adapters rejected). Your adapter's type becomes `Promise<ResumeData | null>`. A rejection is now logged as a warning and treated as "nothing saved".
 
+## 5c. Exceptions
+`UploadCancelledException` is removed. Remove your `catch` branch for it: after `cancel()`, `upload()` resolves and `getState()` is `CANCELLED`.
+
+## 5d. Resume cache cleanup
+After a successful upload the saved progress is deleted through the optional `removeItem(key)` of your cache (key `upload_<fileName>`). Add `removeItem` to your adapter if you want that cleanup.
+
 ## 6. Packaging
 ESM entry is `dist/esm/index.mjs`. If you deep-import `dist/esm/*.js`, switch to `.mjs`. `p-limit` is gone; `createLimiter` is exported instead.

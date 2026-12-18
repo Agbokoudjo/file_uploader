@@ -54,6 +54,14 @@ export interface UploadResumeCacheInterface {
      * @throws {Error} If storage quota is exceeded or data is invalid
      */
     setItem(key: string, data: ResumeData): Promise<void>;
+
+    /**
+     * Removes the saved data of a finished upload. Optional: when absent, saved data is kept.
+     * Called by the uploader after a successful upload so a completed upload is never proposed for resume.
+     *
+     * @param key - Unique identifier for the upload
+     */
+    removeItem?(key: string): Promise<void>;
 }
 
 /**

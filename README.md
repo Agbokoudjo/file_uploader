@@ -97,13 +97,14 @@
     - [`InitializeUploadFailureException`](#initializeuploadfailureexception)
     - [`FileUploadChunkError`](#fileuploadchunkerror)
     - [`ChunkUploadHttpErrorException`](#chunkuploadhttperrorexception)
-    - [`UploadCancelledException`](#uploadcancelledexception)
+    - [`FinalizeUploadFailureException`](#finalizeuploadfailureexception)
+    - [`InvalidResumeDataException`](#invalidresumedataexception)
   - [Advanced Usage](#advanced-usage)
     - [Concurrency Control](#concurrency-control)
     - [Pause and Resume](#pause-and-resume)
     - [Cancel Upload](#cancel-upload)
     - [Resumable Upload](#resumable-upload)
-    - [Custom Logger](#custom-logger)
+    - [HTTP layer and authentication](#http-layer-and-authentication)
     - [Custom Cache Implementation](#custom-cache-implementation)
   - [Environment-Specific Examples](#environment-specific-examples)
     - [Browser Example](#browser-example)
@@ -170,10 +171,10 @@ pnpm add @wlindabla/file_uploader @wlindabla/http_client @wlindabla/event_dispat
 
 | Requirement | Version |
 |-------------|---------|
-| Node.js | >= 18.0.0 |
+| Node.js | >= 20.0.0 |
 | TypeScript | >= 5.3.0 |
-| `@wlindabla/http_client` | >=^1.0.0 |
-| `@wlindabla/event_dispatcher` | >=^1.0.0 |
+| `@wlindabla/http_client` | ^3.0.0 |
+| `@wlindabla/event_dispatcher` | ^1.2.5 |
 
 ---
 
@@ -220,7 +221,7 @@ dispatcher.addListener(
 );
 
 dispatcher.addListener(
-  HttpFileUploaderEvents.DOWNLOAD_MEDIA_COMPLETE,
+  HttpFileUploaderEvents.UPLOAD_COMPLETE,
   (event: UploadMediaCompleteEvent) => {
     console.log('Upload complete! File ID:', event.mediaId);
   }
@@ -274,13 +275,13 @@ await uploader
                ┌───────────────┴──────────────────┐
                │       ChunkedFileUploader         │
                │  - Slices file into chunks        │
-               │  - Manages concurrency (p-limit)  │
+               │  - Manages concurrency (internal)  │
                │  - Manages state machine          │
                └──────┬───────────────┬────────────┘
                       │               │
             ┌─────────▼───┐   ┌───────▼──────────┐
-            │  safeFetch  │   │    Subscribers    │
-            │  (init &    │   │  Initialize &     │
+            │FetchRequest │   │    Subscribers    │
+            │ (init,chunk │   │  Initialize &     │
             │  finalize)  │   │  Finalize Upload  │
             └─────────────┘   └──────────────────┘
 ```
@@ -319,7 +320,8 @@ The main class. Implements `ChunkedFileUploaderInterface`.
 new ChunkedFileUploader(
   uploadEventDispatcher: EventDispatcherInterface,
   uploadResumeData: UploadResumeCacheInterface,
-  options: UploadOptions
+  options: UploadOptions,
+  httpDispatcher?: EventDispatcherInterface   // default: the same instance as uploadEventDispatcher
 )
 ```
 
@@ -328,6 +330,7 @@ new ChunkedFileUploader(
 | `uploadEventDispatcher` | `EventDispatcherInterface` | ✅ | Dispatcher for upload lifecycle events |
 | `uploadResumeData` | `UploadResumeCacheInterface` | ✅ | Cache implementation for resumable uploads |
 | `options` | `UploadOptions` | ✅ | Upload configuration options |
+| `httpDispatcher` | `EventDispatcherInterface` | ❌ | Dispatcher used for the HTTP requests (init, chunks, finalize). See [HTTP layer and authentication](#http-layer-and-authentication) |
 
 #### Methods
 
@@ -384,8 +387,12 @@ await uploader
 |--------|-----------|
 | `Error` | If `.withFile()` was not called |
 | `Error` | If `.withEndpoints()` was not called |
-| `InitializeUploadFailureException` | If the server init request fails |
-| `FileUploadChunkError` | If a chunk fails after all retries |
+| `InitializeUploadFailureException` | If the server answers the init request with an error or an invalid body |
+| `HttpFetchError` (from `@wlindabla/http_client/exceptions`) | If the init request fails on the network (timeout, connection) |
+| `FileUploadChunkError` | If a chunk fails after all retries. No new chunk is started after the first failure |
+| `FinalizeUploadFailureException` | If the finalize request is answered with HTTP 4xx/5xx (`responseData`, `statusResponse`) |
+
+After `.cancel()`, `.upload()` **resolves** (it does not throw) and the state is `CANCELLED`.
 
 ---
 
@@ -415,13 +422,17 @@ Dispatches: `HttpFileUploaderEvents.UPLOAD_RESUMED`
 
 ##### `.cancel(): void`
 
-Cancels the upload immediately using `AbortController`.
+Cancels the upload. In-flight chunk requests are aborted, no new chunk starts and
+the finalize request is not sent.
 
 ```typescript
 uploader.cancel();
 ```
 
-Dispatches: `HttpFileUploaderEvents.UPLOAD_CANCELLED`
+- The pending `.upload()` promise **resolves**; it does not reject and no failure event is dispatched.
+- The state becomes `CANCELLED` and `UPLOAD_CANCELLED` is dispatched.
+- Saved progress (see `autoSave`) is kept, so the upload can be resumed later.
+- The same instance can start a new `.upload()` or `.resumeUpload()` afterwards.
 
 ---
 
@@ -451,6 +462,9 @@ if (resumeData) {
 }
 ```
 
+Only the chunks the server has not received yet are sent. Throws `InvalidResumeDataException`
+if the data does not belong to the current file (name, size or `lastModified` differ) or was saved by a 2.x version.
+
 ---
 
 ##### `.loadResumeData(fileName: string): Promise<ResumeData | null>`
@@ -464,6 +478,10 @@ if (resumeData) {
   console.log(`${resumeData.uploadedChunks} chunks already uploaded`);
 }
 ```
+
+Returns `null` when nothing is saved, when the saved data belongs to a different file,
+or when it was saved by a 2.x version (start a new upload in those cases).
+A cache that rejects is logged with `console.warn` and also gives `null`.
 
 ---
 
@@ -498,6 +516,7 @@ interface UploadOptions {
   // Timeouts
   timeout?: number;            // Chunk upload timeout in ms (default: 60000)
   initTimeout?: number;        // Init request timeout in ms (default: 45000)
+  finalizeTimeout?: number;    // Finalize request timeout in ms (default: 120000)
 
   // Headers
   headers?: HeadersInit;                  // Headers for chunk upload requests
@@ -506,12 +525,19 @@ interface UploadOptions {
 
   // Metadata
   metadata?: Record<string, any>;         // Extra data sent to the init endpoint
-  chunkOtherData?: Record<string, any>;   // Extra data appended to each chunk FormData
+  chunkOtherData?: Record<string, string | Blob>; // Extra fields appended to every chunk FormData
 
   // Resume
   autoSave?: boolean;          // Auto-save progress after each chunk (default: false)
 }
 ```
+
+`chunkOtherData` names must not reuse the fields written by the library
+(`chunk`, `chunkIndex`, `chunkSize`, `totalChunks`, `fileName`, `fileSize`, `fileHash`, `mediaId`):
+a `TypeError` is thrown.
+
+> Do not put an `Authorization` header in `headers`: it would never be refreshed.
+> See [HTTP layer and authentication](#http-layer-and-authentication).
 
 #### Chunk Size Auto-Calculation
 
@@ -551,16 +577,20 @@ interface UploadEndpoints {
 ### UploadResumeCacheInterface
 
 Your cache implementation **must** implement this interface.
-The library does **not** provide a default implementation to avoid
-unnecessary dependencies (localStorage, IndexedDB, Redis, filesystem, etc.).
+The library exports `DefaultUploadResumeCacheAdapter` (in memory, lost on reload).
+For persistence, write your own adapter (localStorage, IndexedDB, Redis, filesystem, etc.).
 
 ```typescript
 interface UploadResumeCacheInterface {
+  /** Resolve null when nothing is saved for this key. Reject only on a real error. */
   getItem(key: string): Promise<ResumeData | null>;
   setItem(key: string, value: ResumeData): Promise<void>;
-  removeItem(key: string): Promise<void>;
+  /** Optional. Called after a successful upload to delete the saved progress. */
+  removeItem?(key: string): Promise<void>;
 }
 ```
+
+Progress is saved under the key `upload_<fileName>`.
 
 #### Example Implementations
 
@@ -716,7 +746,7 @@ HTTP-level events are handled internally by the library's subscribers.
 
 | Constant | Value | Dispatched When |
 |----------|-------|-----------------|
-| `INITIALIZE_UPLOAD` | `"initializeUpload"` | Upload session is about to start (internal) |
+| `INITIALIZE_UPLOAD` | `"initializingUpload"` | Upload session is about to start (internal) |
 | `INITIALIZE_UPLOAD_STARTED` | `"initializeUploadStarted"` | Init HTTP request is sent |
 | `INITIALIZE_UPLOAD_SUCCESS` | `"initializeUploadSuccess"` | Server confirmed the session |
 | `INITIALIZE_UPLOAD_FAILURE` | `"initializeUploadFailure"` | Init request failed |
@@ -726,10 +756,9 @@ HTTP-level events are handled internally by the library's subscribers.
 | Constant | Value | Dispatched When |
 |----------|-------|-----------------|
 | `MEDIA_CHUNK_UPLOAD_STARTED` | `"mediaChunkUploadStarted"` | A chunk is about to be uploaded |
-| `MEDIA_CHUNK_UPLOAD_SUCCESS` | `"mediaChunkUploadSuccess"` | A chunk was uploaded successfully |
-| `MEDIA_CHUNK_UPLOAD_FAILED` | `"mediaChunkUploadFailed"` | A chunk upload attempt failed |
+| `MEDIA_CHUNK_UPLOAD_SUCCESS` | `"mediaChunkUploadSuccess"` | A chunk was uploaded successfully (payload: `UploadProgressEvent`, use it for a progress bar) |
+| `MEDIA_CHUNK_UPLOAD_FAILED` | `"mediaChunkUploadFailed"` | A chunk attempt failed with a network error or timeout (payload: `ChunkUploadFailedEvent`). An HTTP 4xx/5xx answer dispatches `MEDIA_CHUNK_UPLOAD_HTTP_ERROR_RESPONSE` instead |
 | `MEDIA_CHUNK_UPLOAD_HTTP_ERROR_RESPONSE` | `"mediaChunkUploadHttpErrorResponse"` | Server returned 4xx/5xx for a chunk |
-| `MEDIA_CHUNK_UPLOAD_STATUS` | `"mediaChunkUploadStatus"` | Chunk status update |
 | `MEDIA_CHUNK_UPLOAD_MAXRETRY_EXPIRE` | `"mediaChunkUploadMaxRetryExpire"` | All retry attempts exhausted |
 | `MEDIA_CHUNK_UPLOAD_RESUME` | `"mediaChunkUploadResume"` | Upload resumed from saved state |
 
@@ -748,15 +777,8 @@ HTTP-level events are handled internally by the library's subscribers.
 |----------|-------|-----------------|
 | `FINALIZE_UPLOAD` | `"finalizeUpload"` | Finalize request is about to be sent (internal) |
 | `FINALIZE_UPLOAD_FAILURE` | `"finalizeUploadFailure"` | Finalize request failed |
-| `DOWNLOAD_MEDIA_COMPLETE` | `"downloadMediaComplete"` | Upload fully completed |
-| `DOWNLOAD_MEDIA_FAILURE` | `"downloadMediaFailure"` | Upload failed completely |
-| `DOWNLOAD_MEDIA_RESUME` | `"downloadMediaResume"` | Upload resumed from cache |
-
-#### Metadata Events
-
-| Constant | Value | Dispatched When |
-|----------|-------|-----------------|
-| `MEDIA_METADATA_SAVE_SUCCESS` | `"mediaMetadataSaveSuccess"` | Media metadata was saved |
+| `UPLOAD_COMPLETE` | `"uploadComplete"` | Upload fully completed |
+| `UPLOAD_FAILURE` | `"uploadFailure"` | Upload failed completely (init, chunk or finalize) |
 
 ---
 
@@ -806,11 +828,11 @@ dispatcher.addListener(
 
 #### `UploadMediaCompleteEvent`
 
-Dispatched on `DOWNLOAD_MEDIA_COMPLETE`.
+Dispatched on `UPLOAD_COMPLETE`.
 
 ```typescript
 dispatcher.addListener(
-  HttpFileUploaderEvents.DOWNLOAD_MEDIA_COMPLETE,
+  HttpFileUploaderEvents.UPLOAD_COMPLETE,
   (event: UploadMediaCompleteEvent) => {
     console.log(event.success);                    // boolean
     console.log(event.mediaId);                    // string | number
@@ -947,8 +969,46 @@ dispatcher.addListener(
   (event: InitializeUploadFailureEvent) => {
     console.log(event.error);          // Error instance
     console.log(event.status);         // HTTP status (optional)
-    console.log(event.errorData);      // raw error data (optional)
+    console.log(event.responseData);   // body returned by the server (optional)
     console.log(event.isNetworkError); // boolean (optional)
+  }
+);
+```
+
+---
+
+#### `FinalizeUploadFailureEvent`
+
+Dispatched on `FINALIZE_UPLOAD_FAILURE`, for a network error and for an HTTP 4xx/5xx answer.
+The finalize request is sent once (no automatic retry). `upload()` then rejects with `FinalizeUploadFailureException`.
+
+```typescript
+dispatcher.addListener(
+  HttpFileUploaderEvents.FINALIZE_UPLOAD_FAILURE,
+  (event: FinalizeUploadFailureEvent) => {
+    console.log(event.error);          // Error instance
+    console.log(event.status);         // HTTP status (undefined for a network error)
+    console.log(event.responseData);   // body returned by the server (optional)
+    console.log(event.isNetworkError); // true when no HTTP answer was received
+  }
+);
+```
+
+---
+
+#### `ChunkUploadFailedEvent`
+
+Dispatched on `MEDIA_CHUNK_UPLOAD_FAILED` after each failed attempt caused by a network error or timeout.
+
+```typescript
+dispatcher.addListener(
+  HttpFileUploaderEvents.MEDIA_CHUNK_UPLOAD_FAILED,
+  (event: ChunkUploadFailedEvent) => {
+    console.log(event.chunkIndex); // number
+    console.log(event.chunk);      // ChunkInfo
+    console.log(event.error);      // Error
+    console.log(event.attempt);    // 1, 2, 3...
+    console.log(event.willRetry);  // boolean
   }
 );
 ```
@@ -1107,7 +1167,7 @@ dispatcher.addListener(
 );
 
 dispatcher.addListener(
-  HttpFileUploaderEvents.DOWNLOAD_MEDIA_COMPLETE,
+  HttpFileUploaderEvents.UPLOAD_COMPLETE,
   (event: UploadMediaCompleteEvent) => {
     console.log('🎉 Upload complete! Media ID:', event.mediaId);
   }
@@ -1190,16 +1250,10 @@ INITIALIZE_UPLOAD event received
         ↓
 Dispatch INITIALIZE_UPLOAD_STARTED
         ↓
-POST → endpoints.init
+POST → endpoints.init   (through FetchRequest)
         ↓
-    ┌───┴────────────────────┐
-    │ response.failed?        │
-    │ YES → dispatch          │
-    │   INITIALIZE_UPLOAD_    │
-    │   FAILURE + throw       │
-    └───┬────────────────────┘
-        ↓
-Validate responseData structure
+Server error, invalid body or missing session id?
+   YES → INITIALIZE_UPLOAD_FAILURE + throw
         ↓
 Extract sessionId from response
   (mediaId | mediaIdFromServer
@@ -1216,30 +1270,27 @@ Dispatch INITIALIZE_UPLOAD_SUCCESS
 |-------|------|
 | `INITIALIZE_UPLOAD_STARTED` | Before the HTTP request is sent |
 | `INITIALIZE_UPLOAD_SUCCESS` | Server returned a valid session ID |
-| `INITIALIZE_UPLOAD_FAILURE` | HTTP error, network error, or invalid response |
+| `INITIALIZE_UPLOAD_FAILURE` | Network error, timeout, HTTP error or invalid response. Always dispatched, then the error is thrown |
 
 ### Retry Behavior
 
-The subscriber uses `safeFetch` internally with:
-
 ```
 retryCount: 3
-retryOnStatusCode: true  ← Retries on 5xx errors
-timeout: 45000           ← 45 seconds
+retryMethods: ['POST']   ← POST is not retried by http_client 3 unless listed
+retryOnStatusCode: true  ← retries on 5xx
+timeout: initTimeout     ← default 45000 ms
 ```
-
-> 4xx errors (client errors) are **not retried** — they dispatch
-> `INITIALIZE_UPLOAD_FAILURE` immediately.
 
 ### Error Cases Handled
 
 | Scenario | Behavior |
 |----------|----------|
-| HTTP 4xx from server | Dispatch `INITIALIZE_UPLOAD_FAILURE` + throw |
-| HTTP 5xx from server | Retry up to 3 times, then dispatch `INITIALIZE_UPLOAD_FAILURE` + throw |
-| Network error / Timeout | Dispatch `INITIALIZE_UPLOAD_FAILURE` + return silently |
-| Invalid response structure | Throw `InitializeUploadFailureException` |
-| Missing session ID in response | Throw `InitializeUploadFailureException` |
+| HTTP 4xx/5xx from server (after retries) | Dispatch `INITIALIZE_UPLOAD_FAILURE` (with `status`, `responseData`) + throw `InitializeUploadFailureException` |
+| Network error / timeout | Dispatch `INITIALIZE_UPLOAD_FAILURE` (`isNetworkError: true`) + rethrow the real error |
+| Invalid response structure | Dispatch `INITIALIZE_UPLOAD_FAILURE` + throw `InitializeUploadFailureException` |
+| Missing session ID in response | Dispatch `INITIALIZE_UPLOAD_FAILURE` + throw `InitializeUploadFailureException` |
+
+In every case `upload()` rejects and the state becomes `FAILED`.
 
 ---
 
@@ -1250,15 +1301,11 @@ timeout: 45000           ← 45 seconds
 ```
 FINALIZE_UPLOAD event received
         ↓
-POST → endpoints.finalize
+POST → endpoints.finalize   (through FetchRequest, one attempt)
   body: { mediaId, mediaHash }
         ↓
-    ┌───┴──────────────────┐
-    │ HttpFetchError?       │
-    │ YES → dispatch        │
-    │  FINALIZE_UPLOAD_     │
-    │  FAILURE + return     │
-    └───┬──────────────────┘
+HTTP 4xx/5xx or network error?
+   YES → FINALIZE_UPLOAD_FAILURE + throw
         ↓
 event.setResponse(response)
 (ChunkedFileUploader reads it
@@ -1269,14 +1316,14 @@ event.setResponse(response)
 
 | Event | When |
 |-------|------|
-| `FINALIZE_UPLOAD_FAILURE` | Network error or timeout during finalize |
+| `FINALIZE_UPLOAD_FAILURE` | HTTP error or network error during finalize. Always dispatched, then the error is thrown |
 
 ### Error Cases Handled
 
 | Scenario | Behavior |
 |----------|----------|
-| Network error / Timeout | Dispatch `FINALIZE_UPLOAD_FAILURE` + return silently |
-| Any other error | Re-thrown to `ChunkedFileUploader` |
+| HTTP 4xx/5xx | Dispatch `FINALIZE_UPLOAD_FAILURE` + throw `FinalizeUploadFailureException` |
+| Network error / timeout (`finalizeTimeout`, default 120000 ms) | Dispatch `FINALIZE_UPLOAD_FAILURE` (`isNetworkError: true`) + rethrow the real error |
 
 ---
 
@@ -1338,7 +1385,7 @@ dispatcher.addSubscriber(new InitializeUploadSubscriber(dispatcher));
 dispatcher.addSubscriber(new FinalizeUploadSubscriber(dispatcher));
 
 // ✅ 2. Add your own listeners
-dispatcher.addListener(HttpFileUploaderEvents.DOWNLOAD_MEDIA_COMPLETE, handler);
+dispatcher.addListener(HttpFileUploaderEvents.UPLOAD_COMPLETE, handler);
 
 // ✅ 3. Then upload
 await uploader.withFile(file).withEndpoints(endpoints).upload();
@@ -1346,16 +1393,17 @@ await uploader.withFile(file).withEndpoints(endpoints).upload();
 
 ## Subscribers
 
-The library uses two internal `EventSubscriberInterface` implementations.
-You do **not** need to instantiate them manually — `ChunkedFileUploader` does it
-automatically. However, you can **extend** them if needed.
+The library uses two `EventSubscriberInterface` implementations.
+You must register them yourself (see [Registration](#registration)).
+Both accept an optional second constructor argument: the dispatcher used for their HTTP requests
+(default: the first one). You can extend them if needed.
 
 ### InitializeUploadSubscriber
 
 Handles the `INITIALIZE_UPLOAD` event internally.
 
 **What it does:**
-1. Sends a POST request to `endpoints.init` using `safeFetch`
+1. Sends a POST request to `endpoints.init` through `FetchRequest`
 2. Validates the server response
 3. Extracts the `mediaId`/`sessionId`/`uploadId` from the response
 4. Dispatches `INITIALIZE_UPLOAD_STARTED`, `INITIALIZE_UPLOAD_SUCCESS`,
@@ -1395,7 +1443,7 @@ or
 Handles the `FINALIZE_UPLOAD` event internally.
 
 **What it does:**
-1. Sends a POST request to `endpoints.finalize` using `safeFetch`
+1. Sends a POST request to `endpoints.finalize` through `FetchRequest`
 2. Passes `{ mediaId, mediaHash }` in the request body
 3. Dispatches `FINALIZE_UPLOAD_FAILURE` on error
 
@@ -1474,6 +1522,8 @@ interface ResumeData {
   lastBytePosition: number;
   chunkSize: number;
   concurrency: number;
+  uploadedChunkIndexes: number[];   // every chunk received by the server
+  lastModified: number;             // File.lastModified, used to check it is the same file
 }
 ```
 
@@ -1497,6 +1547,8 @@ interface UploadResult {
 ---
 
 ### `ChunkError`
+
+Shape of the payload of `MEDIA_CHUNK_UPLOAD_FAILED` (the event is a `ChunkUploadFailedEvent`).
 
 ```typescript
 interface ChunkError {
@@ -1584,21 +1636,40 @@ dispatcher.addListener(
 
 ---
 
-### `UploadCancelledException`
+### `FinalizeUploadFailureException`
 
-Thrown when an upload is cancelled via `.cancel()`.
+Thrown by `upload()` when the finalize endpoint answers with HTTP 4xx/5xx.
 
 ```typescript
 try {
   await uploader.upload();
 } catch (error) {
-  if (error instanceof UploadCancelledException) {
-    console.log(error.chunkIndex);    // Which chunk was being uploaded
-    console.log(error.totalChunks);   // Total number of chunks
-    console.log(error.uploadedBytes); // How many bytes were uploaded
+  if (error instanceof FinalizeUploadFailureException) {
+    console.log(error.statusResponse); // HTTP status
+    console.log(error.responseData);   // body returned by the server
   }
 }
 ```
+
+---
+
+### `InvalidResumeDataException`
+
+Thrown by `resumeUpload()` when the saved data cannot be trusted: it was saved by a 2.x version,
+or the file differs (name, size or `lastModified`).
+
+```typescript
+try {
+  await uploader.resumeUpload(resumeData);
+} catch (error) {
+  if (error instanceof InvalidResumeDataException) {
+    console.log(error.reason);
+    await uploader.upload(); // start a new upload instead
+  }
+}
+```
+
+> There is no exception for cancellation: `.cancel()` makes `.upload()` resolve.
 
 ---
 
@@ -1677,13 +1748,16 @@ dispatcher.addListener(
   }
 );
 
-// Start upload (fire and forget)
-uploader.withFile(file).withEndpoints(endpoints).upload().catch(() => {});
+// Start the upload. It resolves (without error) when cancelled.
+const done = uploader.withFile(file).withEndpoints(endpoints).upload();
 
 // Cancel after 3 seconds
 setTimeout(() => {
   uploader.cancel();
 }, 3000);
+
+await done;
+console.log(uploader.getState()); // 'cancelled'
 ```
 
 ---
@@ -1729,37 +1803,39 @@ async function startOrResumeUpload(file: File) {
 
 ---
 
-### Custom Logger
+### HTTP layer and authentication
+
+Init, chunk and finalize requests all go through `FetchRequest` from `@wlindabla/http_client`.
+Its events and subscribers therefore apply to the upload: `AuthSubscriber`, `AuthRefreshSubscriber`,
+`LoggerSubscriber`, `RateLimitSubscriber`, `IdempotencyKeySubscriber`...
 
 ```typescript
-import { LoggerInterface } from '@wlindabla/file_uploader';
+import { AuthSubscriber } from '@wlindabla/http_client';
 
-// Example: Send logs to a monitoring service
-class MonitoringLogger implements LoggerInterface {
-  info(message: string, ...args: any[]) {
-    myMonitoringService.track('info', message, args);
-  }
-  warn(message: string, ...args: any[]) {
-    myMonitoringService.track('warn', message, args);
-  }
-  error(message: string, ...args: any[]) {
-    myMonitoringService.track('error', message, args);
-    alertOnCallTeam(message);
-  }
-  debug(message: string, ...args: any[]) {
-    if (process.env.DEBUG) {
-      console.debug('[FileUploader]', message, ...args);
-    }
-  }
-}
-
-const uploader = new ChunkedFileUploader(
-  dispatcher,
-  cache,
-  options,
-  new MonitoringLogger()
-);
+dispatcher.addSubscriber(new AuthSubscriber({
+  token: () => localStorage.getItem('access_token'),   // read at every request
+  origins: ['https://api.example.com']                  // never send the token elsewhere
+}));
 ```
+
+By default one dispatcher serves the upload events and the HTTP requests. To keep HTTP subscribers
+away from the upload events (for example a `RateLimitSubscriber` that must not throttle chunks),
+pass a separate dispatcher as 4th argument, and as 2nd argument of the subscribers:
+
+```typescript
+const uploadDispatcher = new BrowserEventDispatcher(document);
+const httpDispatcher = new BrowserEventDispatcher(new EventTarget());
+httpDispatcher.addSubscriber(new AuthSubscriber({ token: () => getToken(), origins: ['https://api.example.com'] }));
+
+uploadDispatcher.addSubscriber(new InitializeUploadSubscriber(uploadDispatcher, httpDispatcher));
+uploadDispatcher.addSubscriber(new FinalizeUploadSubscriber(uploadDispatcher, httpDispatcher));
+
+const uploader = new ChunkedFileUploader(uploadDispatcher, cache, options, httpDispatcher);
+```
+
+A static `Authorization` header in `headers` is sent unchanged for the whole upload: when the token
+expires, every chunk fails. Let `AuthSubscriber` and `AuthRefreshSubscriber` provide and refresh it.
+A request replayed by `AuthRefreshSubscriber` is not interrupted by `.cancel()`.
 
 ---
 
@@ -1843,7 +1919,7 @@ dispatcher.addListener(
 
 // Completion
 dispatcher.addListener(
-  HttpFileUploaderEvents.DOWNLOAD_MEDIA_COMPLETE,
+  HttpFileUploaderEvents.UPLOAD_COMPLETE,
   (event: UploadMediaCompleteEvent) => {
     const duration = event.operationDuration.toFixed(1);
     alert(`✅ Upload complete in ${duration}s! Media ID: ${event.mediaId}`);
@@ -1852,7 +1928,7 @@ dispatcher.addListener(
 
 // Error
 dispatcher.addListener(
-  HttpFileUploaderEvents.DOWNLOAD_MEDIA_FAILURE,
+  HttpFileUploaderEvents.UPLOAD_FAILURE,
   (error: Error) => {
     alert(`❌ Upload failed: ${error.message}`);
   }
@@ -1939,7 +2015,7 @@ dispatcher.addListener(
 );
 
 dispatcher.addListener(
-  HttpFileUploaderEvents.DOWNLOAD_MEDIA_COMPLETE,
+  HttpFileUploaderEvents.UPLOAD_COMPLETE,
   (event: UploadMediaCompleteEvent) => {
     console.log(`\n✅ Done! Media ID: ${event.mediaId}`);
     console.log(`   Duration: ${event.operationDuration.toFixed(1)}s`);
@@ -1975,7 +2051,8 @@ async function uploadFile(filePath: string) {
       maxRetries: 3,
       autoSave: true,
       headers: {
-        'Authorization': `Bearer ${process.env.API_TOKEN}`,
+        // Authentication: register AuthSubscriber on the dispatcher
+        // (a static Authorization header is never refreshed)
         'X-Server-ID': process.env.SERVER_ID ?? 'unknown'
       }
     }
@@ -2081,7 +2158,7 @@ uploadFile('/path/to/large-video.mp4').catch(console.error);
 import {
   FileUploadChunkError,
   InitializeUploadFailureException,
-  UploadCancelledException
+  FinalizeUploadFailureException
 } from '@wlindabla/file_uploader/exceptions';
 
 import {
@@ -2124,7 +2201,7 @@ dispatcher.addListener(
 );
 
 dispatcher.addListener(
-  HttpFileUploaderEvents.DOWNLOAD_MEDIA_FAILURE,
+  HttpFileUploaderEvents.UPLOAD_FAILURE,
   (error: Error) => {
     console.error('Upload completely failed:', error.message);
   }
@@ -2134,15 +2211,15 @@ dispatcher.addListener(
 try {
   await uploader.upload();
 } catch (error) {
-  if (error instanceof UploadCancelledException) {
-    console.log('User cancelled the upload');
-
-  } else if (error instanceof InitializeUploadFailureException) {
+  if (error instanceof InitializeUploadFailureException) {
     console.error('Could not start upload session:', error.message);
 
   } else if (error instanceof FileUploadChunkError) {
     console.error(`Chunk ${error.chunkIndex} failed:`, error.message);
     console.error('Underlying cause:', error.underlyingError.message);
+
+  } else if (error instanceof FinalizeUploadFailureException) {
+    console.error(`Finalize failed: HTTP ${error.statusResponse}`, error.responseData);
 
   } else {
     console.error('Unexpected error:', error);
