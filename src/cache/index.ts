@@ -40,10 +40,10 @@ export interface UploadResumeCacheInterface {
      * Retrieves cached resume data for a specific upload.
      * 
      * @param key - Unique identifier for the upload (typically filename or file hash)
-     * @returns Promise resolving to the cached resume data
-     * @throws {Error} If the key doesn't exist or data is corrupted
+     * @returns Promise resolving to the cached resume data, or `null` when nothing is saved for this key
+     * @throws {Error} If the data is corrupted or the storage cannot be read
      */
-    getItem(key: string): Promise<ResumeData>;
+    getItem(key: string): Promise<ResumeData | null>;
 
     /**
      * Stores resume data for an upload session.
@@ -237,7 +237,7 @@ export class DefaultUploadResumeCacheAdapter implements UploadResumeCacheInterfa
      * }
      * ```
      */
-    async getItem(key: string): Promise<ResumeData> {
+    async getItem(key: string): Promise<ResumeData | null>  {
         return new Promise((resolve, reject) => {
             try {
                 if (!key || typeof key !== 'string') {

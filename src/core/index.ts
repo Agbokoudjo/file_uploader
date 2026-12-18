@@ -20,7 +20,6 @@ import {
 import { HttpFetchError } from "@wlindabla/http_client/exceptions";
 
 import {
-    ChunkError,
     ChunkInfo,
     ResumeData,
     UploadEndpoints,
@@ -41,6 +40,7 @@ import {
 
 import {
     ChunkUploadHttpErrorResponseEvent,
+    ChunkUploadFailedEvent,
     HttpFileUploaderEvents,
     InitializingUploadEvent,
     UploadCancelledEvent,
@@ -583,12 +583,12 @@ export class ChunkedFileUploader {
                 lastError = error as Error;
                 chunkInfo.status = 'error';
 
-                const chunkError: ChunkError= {
-                    chunk: chunkInfo,
-                    error: lastError,
-                    attempt: attempt + 1,
-                    willRetry: attempt < maxRetries - 1
-                };
+                const chunkError = new ChunkUploadFailedEvent(
+                    chunkInfo,
+                    lastError,
+                    attempt + 1,
+                    attempt < maxRetries - 1
+                );
 
                if(error instanceof HttpFetchError){
                    this._uploadEventDispatcher.dispatch(chunkError,HttpFileUploaderEvents.MEDIA_CHUNK_UPLOAD_FAILED)

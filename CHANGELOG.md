@@ -21,6 +21,7 @@ Adapts the library to `@wlindabla/http_client` 3.0.0. This release contains brea
 - Optional 4th constructor argument `httpDispatcher` on `ChunkedFileUploader`, optional 2nd argument on the init/finalize subscribers.
 - `FinalizeUploadFailureException`, `normalizeHeaders`, `sendRequest`, `createLimiter`.
 - `InvalidResumeDataException`.
+- `ChunkUploadFailedEvent`: typed payload of `MEDIA_CHUNK_UPLOAD_FAILED` (same properties `chunk`, `error`, `attempt`, `willRetry` as the plain object before, plus `chunkIndex`).
 - `chunkOtherData` is now really appended to every chunk FormData. Protocol names (`chunk`, `chunkIndex`, `chunkSize`, `totalChunks`, `fileName`, `fileSize`, `fileHash`, `mediaId`) are reserved and throw a `TypeError`.
 - `ResumeData.uploadedChunkIndexes`: resume sends exactly the missing chunks.
 - `isNetworkError` and `responseData` are now filled on init/finalize failure events.
@@ -35,6 +36,7 @@ Adapts the library to `@wlindabla/http_client` 3.0.0. This release contains brea
 - Library no longer writes `console.info`/`console.error` during normal operation; a missing resume entry (`NOT_FOUND`) is silent.
 
 ### Deprecated
+These stay in 3.x and will be removed in 4.0.0.
 - `MEDIA_CHUNK_UPLOAD_STATUS`, `DOWNLOAD_MEDIA_RESUME`, `MEDIA_METADATA_SAVE_SUCCESS`: never dispatched.
 
 ### Known limitations

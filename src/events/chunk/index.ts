@@ -8,7 +8,7 @@
  *
  * For more information, please feel free to contact the author.
  */
-import { ChunkInfo, UploadStatus } from "../../types";
+import { ChunkError, ChunkInfo, UploadStatus } from "../../types";
 
 /**
  * Event data for MEDIA_CHUNK_UPLOAD_HTTP_ERROR_RESPONSE
@@ -37,4 +37,19 @@ export class UploadChunkStartedEvent {
     public get uploadStatus(): UploadStatus { return this._chunkInfo.status; }
 
     public get chunkIndex(): number { return this._chunkInfo.index; }
+}
+
+/**
+ * Event data for MEDIA_CHUNK_UPLOAD_FAILED: one attempt to upload a chunk failed
+ * (network error). Same properties as the plain object dispatched before 3.0.0.
+ */
+export class ChunkUploadFailedEvent implements ChunkError {
+    constructor(
+        public readonly chunk: ChunkInfo,
+        public readonly error: Error,
+        public readonly attempt: number,
+        public readonly willRetry: boolean
+    ) { }
+
+    public get chunkIndex(): number { return this.chunk.index; }
 }
