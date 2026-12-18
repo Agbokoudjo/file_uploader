@@ -43,7 +43,7 @@ export class ResumeUploadEvent {
 }
 
 /**
- * Event data for DOWNLOAD_MEDIA_COMPLETE
+ *  Event data for UPLOAD_COMPLETE
  */
 export class UploadMediaCompleteEvent {
     constructor(private readonly _uploadResult: UploadResult) { }
@@ -67,7 +67,6 @@ export class FinalizeUploadFailureEvent extends BaseEvent{
     constructor(
         public readonly error: Error,
         public readonly status?: number,
-        public readonly errorData?: any,
         public readonly responseData?: any,
         public readonly isNetworkError?: boolean
     ) { super(); }

@@ -762,7 +762,7 @@ export class ChunkedFileUploader {
 
     private handleUploadFailure(error: Error): void {
         this.setState(UploadState.FAILED);
-        this._uploadEventDispatcher.dispatch(error, HttpFileUploaderEvents.DOWNLOAD_MEDIA_FAILURE);
+        this._uploadEventDispatcher.dispatch(error, HttpFileUploaderEvents.UPLOAD_FAILURE);
     }
 
     public cancel(): void {
@@ -811,10 +811,8 @@ export class ChunkedFileUploader {
             // Untrusted data (other file, saved before 3.0.0) is treated as "nothing saved": start a new upload
             return data && this.getResumeDataProblem(data) === null ? data : null;
         } catch (error) {
-            // The cache rejects with NOT_FOUND when nothing was saved: this is the normal case
-            if ((error as { code?: string } | null)?.code !== 'NOT_FOUND') {
-                console.warn(`Could not read resume data for ${fileName}`, error);
-            }
+            // A cache returns null when nothing was saved; a rejection is a real problem
+            console.warn(`Could not read resume data for ${fileName}`, error);
             return null;
         }
     }
@@ -940,7 +938,7 @@ export class ChunkedFileUploader {
             this.setState(UploadState.COMPLETED);
 
             this._uploadEventDispatcher.dispatch(
-                new UploadMediaCompleteEvent(uploadResult),HttpFileUploaderEvents.DOWNLOAD_MEDIA_COMPLETE
+                new UploadMediaCompleteEvent(uploadResult),HttpFileUploaderEvents.UPLOAD_COMPLETE
             )
 
         } catch (error) {

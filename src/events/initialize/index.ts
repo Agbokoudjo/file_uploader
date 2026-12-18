@@ -73,7 +73,6 @@ export class InitializeUploadFailureEvent extends BaseEvent {
     constructor(
         public readonly error: Error,
         public readonly status?: number,
-        public readonly errorData?: any,
         public readonly responseData?: any,
         public readonly isNetworkError?: boolean
     ) { super(); }

@@ -38,13 +38,20 @@ describe('public events', () => {
         expect(percentages).toEqual([50, 100]);
     });
 
-    it('UPLOAD_COMPLETE and DOWNLOAD_MEDIA_COMPLETE are the same event', async () => {
+    it('UPLOAD_COMPLETE is dispatched when the upload completes', async () => {
         const { d, uploader } = setup();
         const seen: string[] = [];
-        d.addListener(E.UPLOAD_COMPLETE, () => { seen.push('new'); });
-        d.addListener(E.DOWNLOAD_MEDIA_COMPLETE, () => { seen.push('old'); });
+        d.addListener(E.UPLOAD_COMPLETE, () => { seen.push('complete'); });
         await uploader.upload();
-        expect(seen).toEqual(['new', 'old']);
+        expect(E.UPLOAD_COMPLETE).toBe('uploadComplete');
+        expect(E.UPLOAD_FAILURE).toBe('uploadFailure');
+        expect(seen).toEqual(['complete']);
+    });
+
+    it('no longer exposes the removed constants', () => {
+        for (const name of ['DOWNLOAD_MEDIA_COMPLETE', 'DOWNLOAD_MEDIA_FAILURE', 'DOWNLOAD_MEDIA_RESUME', 'MEDIA_CHUNK_UPLOAD_STATUS', 'MEDIA_METADATA_SAVE_SUCCESS']) {
+            expect((E as any)[name]).toBeUndefined();
+        }
     });
 
     it.each([

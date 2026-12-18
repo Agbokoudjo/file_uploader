@@ -13,6 +13,11 @@ Adapts the library to `@wlindabla/http_client` 3.0.0. This release contains brea
 - The progress event is dispatched under `MEDIA_CHUNK_UPLOAD_SUCCESS` (before: the class name `UploadProgressEvent`).
 - ESM build is emitted as `.mjs`; `types` points to `./dist/cjs/index.d.ts`.
 - `p-limit` is no longer a dependency.
+- `UploadResumeCacheInterface.getItem` returns `Promise<ResumeData | null>`: it resolves `null` when nothing is saved instead of rejecting with `NOT_FOUND`. Custom adapters should do the same; a rejection is now treated as a real error (a warning is logged).
+- `DefaultUploadResumeCacheAdapter.setItem` rejects data without `uploadedChunkIndexes` (array of non-negative integers) or `lastModified`.
+- Event names: `DOWNLOAD_MEDIA_COMPLETE` and `DOWNLOAD_MEDIA_FAILURE` are removed. Use `UPLOAD_COMPLETE` (`"uploadComplete"`) and `UPLOAD_FAILURE` (`"uploadFailure"`). The string values changed too.
+- Removed constants that were never dispatched: `MEDIA_CHUNK_UPLOAD_STATUS`, `DOWNLOAD_MEDIA_RESUME`, `MEDIA_METADATA_SAVE_SUCCESS`.
+- `InitializeUploadFailureEvent` and `FinalizeUploadFailureEvent`: the duplicate `errorData` property is removed. Constructor is now `(error, status?, responseData?, isNetworkError?)`. Read `responseData`.
 - `ResumeData` has two required fields: `uploadedChunkIndexes` and `lastModified`. Data saved by 2.x is ignored (`loadResumeData` returns `null`) and `resumeUpload` throws `InvalidResumeDataException`.
 - Resume checks that the file is the same (name, size, `lastModified`).
 
@@ -25,7 +30,6 @@ Adapts the library to `@wlindabla/http_client` 3.0.0. This release contains brea
 - `chunkOtherData` is now really appended to every chunk FormData. Protocol names (`chunk`, `chunkIndex`, `chunkSize`, `totalChunks`, `fileName`, `fileSize`, `fileHash`, `mediaId`) are reserved and throw a `TypeError`.
 - `ResumeData.uploadedChunkIndexes`: resume sends exactly the missing chunks.
 - `isNetworkError` and `responseData` are now filled on init/finalize failure events.
-- Event aliases `UPLOAD_COMPLETE` and `UPLOAD_FAILURE`.
 - `UploadState` and `DEFAULT_CONFIG` are exported at runtime (`export type *` erased them).
 
 ### Fixed
@@ -34,10 +38,6 @@ Adapts the library to `@wlindabla/http_client` 3.0.0. This release contains brea
 - Resume computed uploaded bytes from a fixed chunk size; it now uses real chunk sizes.
 - `cancel()` left the instance unusable; it can now upload again.
 - Library no longer writes `console.info`/`console.error` during normal operation; a missing resume entry (`NOT_FOUND`) is silent.
-
-### Deprecated
-These stay in 3.x and will be removed in 4.0.0.
-- `MEDIA_CHUNK_UPLOAD_STATUS`, `DOWNLOAD_MEDIA_RESUME`, `MEDIA_METADATA_SAVE_SUCCESS`: never dispatched.
 
 ### Known limitations
 - A request replayed by `AuthRefreshSubscriber` is not interrupted by `cancel()`.

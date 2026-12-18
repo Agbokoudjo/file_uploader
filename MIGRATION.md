@@ -33,9 +33,19 @@ Resume entries saved by 2.x are ignored: `loadResumeData` returns `null` (start 
 New: `initTimeout` (45000), `finalizeTimeout` (120000). `chunkOtherData` (`Record<string, string | Blob>`) is now appended to every chunk FormData. If you already passed it, check that your server accepts those fields. Reserved names throw a `TypeError`: `chunk`, `chunkIndex`, `chunkSize`, `totalChunks`, `fileName`, `fileSize`, `fileHash`, `mediaId`.
 
 ## 5. Events
-- Failure events now carry `isNetworkError` and `responseData`.
-- Aliases `UPLOAD_COMPLETE` (`downloadMediaComplete`) and `UPLOAD_FAILURE` (`downloadMediaFailure`).
-- `MEDIA_CHUNK_UPLOAD_STATUS`, `DOWNLOAD_MEDIA_RESUME`, `MEDIA_METADATA_SAVE_SUCCESS` are never dispatched: do not listen to them.
+| 2.x | 3.0.0 |
+|---|---|
+| `DOWNLOAD_MEDIA_COMPLETE` (`"downloadMediaComplete"`) | `UPLOAD_COMPLETE` (`"uploadComplete"`) |
+| `DOWNLOAD_MEDIA_FAILURE` (`"downloadMediaFailure"`) | `UPLOAD_FAILURE` (`"uploadFailure"`) |
+| `MEDIA_CHUNK_UPLOAD_STATUS`, `DOWNLOAD_MEDIA_RESUME`, `MEDIA_METADATA_SAVE_SUCCESS` | removed (they were never dispatched) |
+
+If you listen with a raw string, update it too: `"downloadMediaComplete"` becomes `"uploadComplete"`, `"downloadMediaFailure"` becomes `"uploadFailure"`.
+
+- `INITIALIZE_UPLOAD_FAILURE` and `FINALIZE_UPLOAD_FAILURE` events: `errorData` is removed, read `responseData`. `isNetworkError` is now filled.
+- `MEDIA_CHUNK_UPLOAD_FAILED` carries a `ChunkUploadFailedEvent` (same properties as before, plus `chunkIndex`).
+
+## 5b. Custom resume cache
+`getItem(key)` must resolve `null` when nothing is saved (2.x adapters rejected). Your adapter's type becomes `Promise<ResumeData | null>`. A rejection is now logged as a warning and treated as "nothing saved".
 
 ## 6. Packaging
 ESM entry is `dist/esm/index.mjs`. If you deep-import `dist/esm/*.js`, switch to `.mjs`. `p-limit` is gone; `createLimiter` is exported instead.

@@ -140,7 +140,9 @@ export class DefaultUploadResumeCacheAdapter implements UploadResumeCacheInterfa
             'uploadedChunks',
             'lastChunkIndex',
             'lastBytePosition',
-            'chunkSize'
+            'chunkSize',
+            'uploadedChunkIndexes',
+            'lastModified'
         ];
 
         for (const field of requiredFields) {
@@ -203,6 +205,21 @@ export class DefaultUploadResumeCacheAdapter implements UploadResumeCacheInterfa
             );
         }
 
+        if (!Array.isArray(data.uploadedChunkIndexes)
+            || !data.uploadedChunkIndexes.every((i) => Number.isInteger(i) && i >= 0)) {
+            throw new UploadCacheError(
+                'uploadedChunkIndexes must be an array of non-negative integers',
+                'INVALID_UPLOADED_CHUNK_INDEXES'
+            );
+        }
+
+        if (!Number.isFinite(data.lastModified)) {
+            throw new UploadCacheError(
+                'lastModified must be a number',
+                'INVALID_LAST_MODIFIED'
+            );
+        }
+
         // Validate logical consistency
         if (data.uploadedChunks > 0 && data.lastBytePosition === 0) {
             throw new UploadCacheError(
@@ -251,10 +268,7 @@ export class DefaultUploadResumeCacheAdapter implements UploadResumeCacheInterfa
                 const data = this.cache.get(key);
 
                 if (!data) {
-                    reject(new UploadCacheError(
-                        `Resume data for key '${key}' was not found`,
-                        'NOT_FOUND'
-                    ));
+                    resolve(null);
                     return;
                 }
 

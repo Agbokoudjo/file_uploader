@@ -76,9 +76,6 @@ export abstract class HttpFileUploaderEvents {
     /** Dispatched when the server returns an HTTP error for a chunk */
     static readonly MEDIA_CHUNK_UPLOAD_HTTP_ERROR_RESPONSE = "mediaChunkUploadHttpErrorResponse";
 
-    /** @deprecated Never dispatched. Use MEDIA_CHUNK_UPLOAD_SUCCESS to follow the progress. */
-    static readonly MEDIA_CHUNK_UPLOAD_STATUS = "mediaChunkUploadStatus";
-
     /** Dispatched when maximum retry attempts are exceeded for a chunk */
     static readonly MEDIA_CHUNK_UPLOAD_MAXRETRY_EXPIRE = "mediaChunkUploadMaxRetryExpire";
 
@@ -97,27 +94,15 @@ export abstract class HttpFileUploaderEvents {
     /** Dispatched when the upload state changes */
     static readonly UPLOAD_STATE_CHANGED = "uploadStateChanged";
 
-    /** Dispatched when the upload completes successfully. Historical name: it is an upload, not a download. */
-    static readonly DOWNLOAD_MEDIA_COMPLETE = "downloadMediaComplete";
+    /** Dispatched when the upload completes successfully, with an UploadMediaCompleteEvent */
+    static readonly UPLOAD_COMPLETE = "uploadComplete";
 
-    /** Same event as DOWNLOAD_MEDIA_COMPLETE, under a clearer name */
-    static readonly UPLOAD_COMPLETE = "downloadMediaComplete";
-
-    /** Dispatched when the upload fails completely. Historical name: it is an upload, not a download. */
-    static readonly DOWNLOAD_MEDIA_FAILURE = "downloadMediaFailure";
-
-    /** Same event as DOWNLOAD_MEDIA_FAILURE, under a clearer name */
-    static readonly UPLOAD_FAILURE = "downloadMediaFailure";
-
-    /** @deprecated Never dispatched. Use MEDIA_CHUNK_UPLOAD_RESUME. */
-    static readonly DOWNLOAD_MEDIA_RESUME = "downloadMediaResume";
+    /** Dispatched when the upload fails completely */
+    static readonly UPLOAD_FAILURE = "uploadFailure";
 
     static readonly FINALIZE_UPLOAD = "finalizeUpload";
 
     static readonly FINALIZE_UPLOAD_FAILURE = "finalizeUploadFailure";
-
-    /** @deprecated Never dispatched by this library. */
-    static readonly MEDIA_METADATA_SAVE_SUCCESS = "mediaMetadataSaveSuccess";
 
     private constructor() {
         // This class cannot be instantiated

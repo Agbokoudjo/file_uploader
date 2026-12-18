@@ -31,7 +31,7 @@ function createUploader(options = {}) {
     dispatcher.addSubscriber(new InitializeUploadSubscriber(dispatcher));
     dispatcher.addSubscriber(new FinalizeUploadSubscriber(dispatcher));
     const events: string[] = [];
-    for (const n of [HttpFileUploaderEvents.MEDIA_CHUNK_UPLOAD_FAILED, HttpFileUploaderEvents.DOWNLOAD_MEDIA_FAILURE, HttpFileUploaderEvents.MEDIA_CHUNK_UPLOAD_MAXRETRY_EXPIRE])
+    for (const n of [HttpFileUploaderEvents.MEDIA_CHUNK_UPLOAD_FAILED, HttpFileUploaderEvents.UPLOAD_FAILURE, HttpFileUploaderEvents.MEDIA_CHUNK_UPLOAD_MAXRETRY_EXPIRE])
         dispatcher.addListener(n, () => { events.push(n); });
     const uploader = new ChunkedFileUploader(dispatcher, { getItem: vi.fn(), setItem: vi.fn() }, { chunkSize: 4, concurrency: 2, ...options })
         .withFile(new File(['0123456789'], 'a.txt'))
@@ -86,6 +86,6 @@ describe('cancel()', () => {
         mockFetch(() => json({}, 500));
         const { uploader, events } = createUploader({ maxRetries: 1, chunkSize: 100 });
         await expect(uploader.upload()).rejects.toThrow('after 1 attempts');
-        expect(events).toContain(HttpFileUploaderEvents.DOWNLOAD_MEDIA_FAILURE);
+        expect(events).toContain(HttpFileUploaderEvents.UPLOAD_FAILURE);
     });
 });
