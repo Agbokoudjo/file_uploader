@@ -4,6 +4,10 @@
 
 Adapts the library to `@wlindabla/http_client` 3.0.0. This release contains breaking changes: see [MIGRATION.md](./MIGRATION.md).
 
+### Documentation
+- The README is now short and links to a `docs/` folder: getting started, concepts, API, events, subscribers, HTTP layer, resume and cache, server guide (with a Symfony example), recipes and troubleshooting.
+- `CHANGELOG.md`, `MIGRATION.md` and `CONTRIBUTING.md` added.
+
 ### Breaking changes
 - Requires `@wlindabla/http_client` ^3.0.0 and `@wlindabla/event_dispatcher` ^1.2.x. Node >= 20.
 - Init, chunk and finalize requests now go through `FetchRequest`: http_client events and subscribers apply to them.
