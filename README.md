@@ -18,7 +18,7 @@ limiting plug in without changing the uploader.
 - 🛡️ **Robust**: retries with backoff, timeouts, clean cancellation, precise errors
 
 ## Installation
-
+  
 ```bash
 yarn add @wlindabla/file_uploader @wlindabla/http_client @wlindabla/event_dispatcher
 # or: npm install @wlindabla/file_uploader @wlindabla/http_client @wlindabla/event_dispatcher
@@ -108,7 +108,7 @@ See [CONTRIBUTING.md](https://github.com/Agbokoudjo/file_uploader/blob/main/CONT
 
 ## License
 
-MIT © [AGBOKOUDJO Franck, INTERNATIONALES WEB APPS & SERVICES](https://github.com/Agbokoudjo)
+MIT © [Franck WLINDABLA AGBOKOUDJO, INTERNATIONALES WEB APPS & SERVICES](https://github.com/Agbokoudjo)
 
 ## Support
 
