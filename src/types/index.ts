@@ -20,6 +20,13 @@ export interface UploadOptions {
      */
     chunkHash?: boolean;
     speedMbps?: number;
+    /**
+     * Picks the chunk size so that one chunk takes about `targetChunkSeconds` to send, from the speed
+     * measured on the previous upload of the same uploader (or from `speedMbps` for the first one).
+     * An explicit `chunkSize` always wins. The size is chosen once per upload (the server expects
+     * a fixed size for a given upload), so it adapts from one upload to the next.
+     */
+    adaptiveChunkSize?: boolean | AdaptiveChunkSizeOptions;
     config?: ChunkSizeConfig;
     headers?: HeadersInit;
     /** Extra fields appended to the FormData of every chunk. Protocol field names are reserved. */
@@ -45,6 +52,15 @@ export interface UploadOptions {
     pauseWhenOffline?: boolean;
 }
 
+export interface AdaptiveChunkSizeOptions {
+    /** Wanted duration of one chunk, in seconds. Default: 10. */
+    targetChunkSeconds?: number;
+    /** Smallest chunk, in bytes. Default: 1 MB. */
+    minChunkSize?: number;
+    /** Largest chunk, in bytes. Default: 100 MB. */
+    maxChunkSize?: number;
+}
+
 export interface InitializeUploadOptions{
     metadata?: Record<string, any>;
     fileHash: string;
@@ -60,6 +76,20 @@ export interface UploadEndpoints{
     init: string | URL;
     upload: string | URL;
     finalize: string | URL;
+    /**
+     * Optional. `GET <status>?mediaId=<id>` must answer `{ "uploadedChunkIndexes": number[], "chunkSize"?: number }`
+     * with what the server really received. The upload then skips those chunks, so it resumes
+     * even when the local cache is empty (other browser, cleared data).
+     */
+    status?: string | URL;
+}
+
+/** Answer of the optional `status` endpoint. */
+export interface UploadStatusResponse {
+    /** Indexes of the chunks the server already holds. */
+    uploadedChunkIndexes: number[];
+    /** Chunk size used for those chunks. Required for them to be reused. */
+    chunkSize?: number;
 }
 
 export interface ChunkSizeConfig {
@@ -144,6 +174,7 @@ export interface UploadProgress {
     estimatedTimeRemaining?: number | null; // seconds
     elapsed: number;// secondes écoulées
 }
+
 export interface ChunkError {
     chunk: ChunkInfo;
     error: Error;

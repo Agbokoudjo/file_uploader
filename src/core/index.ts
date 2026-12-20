@@ -26,6 +26,7 @@ import {
     UploadOptions,
     UploadProgress,
     UploadResult,
+    UploadStatusResponse,
     UploadState
 } from "../types";
 
@@ -231,6 +232,8 @@ export class ChunkedFileUploader {
     private uploadedChunks: number;
     private lastUploadedChunkIndex: number;  
     private uploadedChunkIndexes: Set<number>;
+    /** Bytes per second measured while sending the chunks of the last finished upload. */
+    private measuredSpeed: number | null = null;
 
     /**
       * @param  _uploadEventDispatcher: new BrowserEventDispatcher(), //or new NodeJSEventDispatcher() if you have an environment NodeJs
@@ -283,9 +286,7 @@ export class ChunkedFileUploader {
     private async startUpload(): Promise<void>{
         this.setState(UploadState.INITIALIZING);
 
-        const { maxRetries = 3, config, speedMbps, metadata,
-            headerInitialzingUpload, concurrency = 3
-        } = this.options;
+        const { maxRetries = 3, metadata,headerInitialzingUpload, concurrency = 3} = this.options;
 
         let file: File;
         try {
@@ -297,7 +298,7 @@ export class ChunkedFileUploader {
         // Generate file hash for integrity check
         const fileHash = await FileUtils.generateFileHash(this.file); 
         let fileId: string;
-       try {
+        try {
            const initializationEvent = await this._uploadEventDispatcher.dispatchAsync(
                new InitializingUploadEvent(
                    {
@@ -320,7 +321,7 @@ export class ChunkedFileUploader {
        }
 
         if (this.abortController.signal.aborted) return;
-         // A pause() requested during the init phase must not be overwritten
+        // A pause() requested during the init phase must not be overwritten
         this.setState(this.isPaused ? UploadState.PAUSED : UploadState.UPLOADING);
 
         this.startTime = Date.now();
@@ -329,8 +330,25 @@ export class ChunkedFileUploader {
         this.lastUploadedChunkIndex = -1;
         this.uploadedChunkIndexes = new Set();
 
-        const chunkSize = this.options.chunkSize || FileUtils.calculateChunkSize(file.size, speedMbps, config);
+        let chunkSize = this.options.chunkSize || this.pickChunkSize(file.size);
+        let alreadyUploaded: Set<number> = new Set();
+
+        // Optional status endpoint: the server tells which chunks it already holds
+        const serverStatus = await this.fetchServerStatus(fileId);
+        if (serverStatus && serverStatus.chunkSize && serverStatus.uploadedChunkIndexes.length > 0) {
+            chunkSize = serverStatus.chunkSize;
+            alreadyUploaded = this.validIndexes(serverStatus.uploadedChunkIndexes, file.size, chunkSize);
+        }
+
         this.totalChunks = Math.ceil(file.size / chunkSize);
+
+        if (alreadyUploaded.size > 0) {
+            this.restoreProgress(alreadyUploaded, chunkSize);
+        }
+
+        const bytesBefore = this.uploadedBytes;
+        const chunkPhaseStart = Date.now();
+
         try {
             await this.uploadChunksWithConcurrency(
                 file,
@@ -338,8 +356,10 @@ export class ChunkedFileUploader {
                 fileId,
                 fileHash,
                 maxRetries,
-                concurrency
+                concurrency,
+                alreadyUploaded
             );
+            this.recordSpeed(bytesBefore, chunkPhaseStart);
 
             if (this.abortController.signal.aborted) return;
 
@@ -351,6 +371,7 @@ export class ChunkedFileUploader {
             throw error;
         }
     }
+
 
     public withFile(file: File): this {
         if (!file) {
@@ -389,7 +410,6 @@ export class ChunkedFileUploader {
                 Use the withFile(file: File|Blob) function of the ChunkedFileUploader ${this} class that you instantiated.
                 `)
         }
-
         return this._file;
     }
 
@@ -859,7 +879,7 @@ export class ChunkedFileUploader {
             HttpFileUploaderEvents.UPLOAD_PAUSED
         );
     }
-    
+
     public resume(): void {
         this.autoPaused = false;
         this.isPaused = false;
@@ -918,6 +938,7 @@ export class ChunkedFileUploader {
             if (serverStatus.chunkSize) chunkSize = serverStatus.chunkSize;
             uploadedIndexes = this.validIndexes(serverStatus.uploadedChunkIndexes, this.file.size, chunkSize);
         }
+
         this.totalChunks = Math.ceil(this.file.size / chunkSize);
         this.restoreProgress(uploadedIndexes, chunkSize);
 
@@ -954,9 +975,103 @@ export class ChunkedFileUploader {
         }
     }
 
+    /** Chunk size when the caller gave none: adaptive if enabled and a speed is known, else the size tables. */
+    private pickChunkSize(fileSize: number): number {
+        const { adaptiveChunkSize, speedMbps, config } = this.options;
+        if (adaptiveChunkSize) {
+            const speed = this.measuredSpeed ?? (speedMbps ? speedMbps * 125000 : null); // 1 Mbps = 125 000 bytes/s
+            if (speed && speed > 0) {
+                return FileUtils.calculateAdaptiveChunkSize(speed, adaptiveChunkSize === true ? {} : adaptiveChunkSize);
+            }
+        }
+        return FileUtils.calculateChunkSize(fileSize, speedMbps, config);
+    }
+
+    /** Remembers the speed of the chunk phase (bytes sent / time), ignoring chunks that were already on the server. */
+    private recordSpeed(bytesBefore: number, startedAt: number): void {
+        const sent = this.uploadedBytes - bytesBefore;
+        const seconds = (Date.now() - startedAt) / 1000;
+        // Too little data or time gives a meaningless speed
+        if (sent > 0 && seconds >= 0.05) {
+            this.measuredSpeed = sent / seconds;
+        }
+    }
+
+    /** Speed (bytes per second) measured on the last finished upload, or null. */
+    public getMeasuredSpeed(): number | null {
+        return this.measuredSpeed;
+    }
+
+    /** Restores the counters from the chunks the server already holds. */
+    private restoreProgress(uploadedIndexes: Set<number>, chunkSize: number): void {
+        const fileSize = this.file.size;
+        this.uploadedChunkIndexes = uploadedIndexes;
+        this.uploadedChunks = uploadedIndexes.size;
+        this.lastUploadedChunkIndex = Math.max(-1, ...uploadedIndexes);
+        this.uploadedBytes = [...uploadedIndexes].reduce(
+            (bytes, index) => bytes + Math.min(fileSize, (index + 1) * chunkSize) - index * chunkSize,
+            0
+        );
+
+        // Calculate adjusted start time for accurate speed calculation
+        const assumedSpeed = 500000; // 500 KB/s assumed
+        const timeAlreadySpent = this.uploadedBytes / assumedSpeed;
+        this.startTime = Date.now() - (timeAlreadySpent * 1000);
+    }
+
+    /** Keeps only the integers that are real chunk indexes for this file and chunk size. */
+    private validIndexes(indexes: number[], fileSize: number, chunkSize: number): Set<number> {
+        const total = Math.ceil(fileSize / chunkSize);
+        return new Set(indexes.filter(i => Number.isInteger(i) && i >= 0 && i < total));
+    }
+
+    /**
+     * Asks the optional `status` endpoint which chunks the server holds.
+     * Returns null when there is no endpoint, when the server does not know the session (404)
+     * or when the answer cannot be used: the caller then falls back to what it knows locally.
+     */
+    private async fetchServerStatus(mediaId: string): Promise<UploadStatusResponse | null> {
+        const endpoint = this._endpoints?.status;
+        if (!endpoint) return null;
+
+        try {
+            const url = new URL(String(endpoint), (globalThis as { location?: { href: string } }).location?.href);
+            url.searchParams.set('mediaId', mediaId);
+            const response = await sendRequest(this._httpDispatcher, {
+                url: url.toString(),
+                headers: normalizeHeaders(this.options.headers),
+                methodSend: 'GET',
+                responseType: 'json',
+                timeout: this.options.initTimeout ?? 45000,
+                retryCount: 2,
+                retryOnStatusCode: false,
+                signal: this.abortController.signal
+            });
+
+            if (response.status === 404) return null;
+
+            if (response.failed) {
+                throw new Error(`status endpoint answered HTTP ${response.status}`);
+            }
+
+            const data = response.data as Partial<UploadStatusResponse> | null;
+            if (!data || !Array.isArray(data.uploadedChunkIndexes)) {
+                throw new Error('status endpoint answer has no uploadedChunkIndexes array');
+            }
+
+            const chunkSize = Number.isInteger(data.chunkSize) && data.chunkSize! > 0 ? data.chunkSize : undefined;
+            return { uploadedChunkIndexes: data.uploadedChunkIndexes, chunkSize };
+        } catch (error) {
+            if (this.abortController.signal.aborted) return null;
+            console.warn('Could not read the upload status from the server, using local data', error);
+            return null;
+        }
+    }
+
     /** Removes the saved progress of a finished upload. A cache failure never fails the upload. */
     private async clearResumeData(): Promise<void> {
         if (typeof this.uploadResumeData.removeItem !== 'function') return;
+
         try {
             await this.uploadResumeData.removeItem(`upload_${this.file.name}`);
         } catch (error) {

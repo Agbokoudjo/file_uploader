@@ -10,6 +10,7 @@
  */
 import {
     ChunkSizeConfig,
+    AdaptiveChunkSizeOptions,
     DEFAULT_CONFIG
 } from "../types";
 
@@ -69,6 +70,19 @@ export class FileUtils {
         return `${secs}s`;
     }
 
+    /**
+     * Chunk size (bytes) that takes about `targetChunkSeconds` to send at `bytesPerSecond`,
+     * rounded to 256 KB and kept between `minChunkSize` and `maxChunkSize`.
+     */
+    static calculateAdaptiveChunkSize(
+        bytesPerSecond: number,
+        { targetChunkSeconds = 10, minChunkSize = 1 * this.MB, maxChunkSize = 100 * this.MB }: AdaptiveChunkSizeOptions = {}
+    ): number {
+        const step = 256 * 1024;
+        const wanted = Math.round((bytesPerSecond * targetChunkSeconds) / step) * step;
+        return Math.max(minChunkSize, Math.min(maxChunkSize, wanted));
+    }
+    
     static calculateChunkSize(
         fileSize: number,
         speedMbps?: number,
