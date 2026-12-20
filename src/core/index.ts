@@ -79,9 +79,10 @@ import { ChunkUploadHttpErrorException, FileUploadChunkError, InvalidResumeDataE
  *    first megabyte. The server returns a unique `mediaId` that identifies the session.
  *
  * 2. **Chunk Upload** — The file is sliced into fixed-size chunks and uploaded
- *    concurrently using `p-limit`. Each chunk carries its index, the total number
+ *    concurrently. Each chunk carries its index, the total number
  *    of chunks, and the session `mediaId`. Failed chunks are retried automatically
  *    with exponential backoff up to `maxRetries` attempts.
+ *
  *
  * 3. **Finalization** — Once all chunks are successfully uploaded, the `finalize`
  *    endpoint is called to instruct the server to assemble the chunks into the
@@ -190,12 +191,12 @@ import { ChunkUploadHttpErrorException, FileUploadChunkError, InvalidResumeDataE
  *
  * ---
  *
+ *
  * ### Cache
  *
- * The library does **not** provide a built-in cache implementation to stay
- * lightweight and environment-agnostic. You must implement
- * {@link UploadResumeCacheInterface} with your preferred storage backend
- * (localStorage, IndexedDB, Redis, filesystem, etc.).
+ * The uploader takes any {@link UploadResumeCacheInterface}. `DefaultUploadResumeCacheAdapter`
+ * (browser, localStorage) is provided; implement the interface for IndexedDB, Redis, filesystem, etc.
+ * With `endpoints.status` the server itself reports the received chunks, so the cache is optional.
  *
  * ---
  *
@@ -205,7 +206,7 @@ import { ChunkUploadHttpErrorException, FileUploadChunkError, InvalidResumeDataE
  * @linkedin  https://www.linkedin.com/in/internationales-web-apps-services-120520193/
  * @github    https://github.com/Agbokoudjo/file_uploader
  *
- * @version   2.0.1
+ * @version   3.0.0
  * @since     1.0.0
  * @license   MIT
  *
@@ -412,7 +413,7 @@ export class ChunkedFileUploader {
     }
 
     /**
-     * Upload all chunks with concurrency control using p-limit
+     * Upload all chunks with concurrency control
      * 
      * @param file - File to upload
      * @param chunkSize - Size of each chunk
