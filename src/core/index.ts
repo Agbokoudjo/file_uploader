@@ -341,14 +341,12 @@ export class ChunkedFileUploader {
         }
 
         this.totalChunks = Math.ceil(file.size / chunkSize);
-
         if (alreadyUploaded.size > 0) {
             this.restoreProgress(alreadyUploaded, chunkSize);
         }
 
         const bytesBefore = this.uploadedBytes;
         const chunkPhaseStart = Date.now();
-
         try {
             await this.uploadChunksWithConcurrency(
                 file,
