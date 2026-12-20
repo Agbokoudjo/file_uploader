@@ -93,6 +93,18 @@ All chunks were uploaded but the server refused to assemble the file. Read `erro
 `error.responseData`. Typical causes: a missing chunk on the server side, a size check that fails, a timeout
 (`finalizeTimeout`, 120 s by default) for a very large file. Finalize is never retried automatically.
 
+### The upload pauses by itself and does not restart
+It paused because the browser fired `offline`. It resumes on `online`. If your network status is wrong (a captive portal, a VPN
+that reports offline), set `pauseWhenOffline: false`. See [advanced features](./advanced-features.md#pause-when-the-network-is-lost).
+
+### `Could not read the upload status from the server` warning
+The `status` endpoint failed or answered something else than `{ "uploadedChunkIndexes": [...], "chunkSize": ... }`.
+The upload goes on with local data. See the [server guide](./server-guide.md#4-status-optional).
+
+### The server answers 422 on every chunk with `chunkHash` enabled
+The server must hash the **raw bytes of the chunk** with SHA-256 and compare lowercase hex. Check that nothing (a proxy, a
+body parser) rewrites the multipart body.
+
 ### `InvalidResumeDataException` when resuming
 
 The saved progress does not belong to this file (name, size or last modification date differ), or it was saved by

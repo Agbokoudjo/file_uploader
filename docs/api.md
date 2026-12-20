@@ -138,6 +138,11 @@ uploader.cancel();
 
 ---
 
+##### `.getMeasuredSpeed(): number | null`
+
+Speed in bytes per second measured while sending the chunks of the last finished upload, or `null`.
+Used by `adaptiveChunkSize`. See [Advanced features](./advanced-features.md).
+
 ##### `.getState(): UploadState`
 
 Returns the current state of the upload.
@@ -193,6 +198,8 @@ A cache that rejects is logged with `console.warn` and also gives `null`.
 interface UploadOptions {
   // Chunk configuration
   chunkSize?: number;          // Chunk size in bytes (auto-calculated if not set)
+  adaptiveChunkSize?: boolean | { targetChunkSeconds?: number; minChunkSize?: number; maxChunkSize?: number };
+  chunkHash?: boolean;         // Send the SHA-256 of every chunk as `chunkHash` (default: false)
   speedMbps?: number;          // Connection speed hint for auto chunk size calculation
   config?: ChunkSizeConfig;    // Custom chunk size thresholds
 
@@ -216,11 +223,15 @@ interface UploadOptions {
 
   // Resume
   autoSave?: boolean;          // Auto-save progress after each chunk (default: false)
+
+  // Control
+  signal?: AbortSignal;        // Aborting it = cancel()
+  pauseWhenOffline?: boolean;  // Browsers: pause on `offline`, resume on `online` (default: true)
 }
 ```
 
 `chunkOtherData` names must not reuse the fields written by the library
-(`chunk`, `chunkIndex`, `chunkSize`, `totalChunks`, `fileName`, `fileSize`, `fileHash`, `mediaId`):
+(`chunk`, `chunkIndex`, `chunkSize`, `totalChunks`, `fileName`, `fileSize`, `fileHash`, `chunkHash`, `mediaId`):
 a `TypeError` is thrown.
 
 > Do not put an `Authorization` header in `headers`: it would never be refreshed.
@@ -256,6 +267,7 @@ interface UploadEndpoints {
   init: string | URL;      // Upload session initialization endpoint
   upload: string | URL;    // Chunk upload endpoint
   finalize: string | URL;  // Upload finalization endpoint
+  status?: string | URL;   // Optional: which chunks does the server hold?
 }
 ```
 

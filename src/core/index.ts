@@ -545,12 +545,15 @@ export class ChunkedFileUploader {
         let success = false;
         let lastError: Error | null = null;
 
+         // Computed once: a retry sends the same bytes
+        const chunkHash = this.options.chunkHash ? await FileUtils.sha256(chunk) : undefined;
+
         for (let attempt = 0; attempt < maxRetries && !success; attempt++) {
             chunkInfo.attempt = attempt + 1;
             chunkInfo.status = 'uploading';
 
             try {
-                const response = await this.uploadChunk(chunk, chunkInfo, fileId, fileHash, totalChunks);
+                const response = await this.uploadChunk(chunk, chunkInfo, fileId, fileHash, totalChunks, chunkHash);
                 success = true;
                 chunkInfo.status = 'success';
 
@@ -627,7 +630,8 @@ export class ChunkedFileUploader {
         chunkInfo: ChunkInfo,
         mediaIdFromServer: string,
         fileHash: string,
-        totalChunks: number
+        totalChunks: number,
+        chunkHash?: string
     ): Promise<FetchResponseInterface> {
         const media = this.file;
         const chunkFormData = createChunkFormData(
@@ -638,6 +642,7 @@ export class ChunkedFileUploader {
                 fileSize: media.size,
                 fileName: media.name,
                 fileHash: fileHash,
+                chunkHash: chunkHash,
                 totalChunks: totalChunks,
                 metadata: this.options.chunkOtherData
             }
@@ -782,7 +787,6 @@ export class ChunkedFileUploader {
             HttpFileUploaderEvents.UPLOAD_PAUSED
         );
     }
-
 
     public resume(): void {
         this.isPaused = false;

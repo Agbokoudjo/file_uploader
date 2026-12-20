@@ -53,5 +53,13 @@ If you listen with a raw string, update it too: `"downloadMediaComplete"` become
 ## 5d. Resume cache cleanup
 After a successful upload the saved progress is deleted through the optional `removeItem(key)` of your cache (key `upload_<fileName>`). Add `removeItem` to your adapter if you want that cleanup.
 
+## 5e. Behavior changes to know about
+- **Offline pause is on by default in browsers.** The upload now pauses on `offline` and resumes on `online`. Set `pauseWhenOffline: false` for the old behavior (chunks fail and use their retries).
+- `pause()` only works while an upload is running (initializing or uploading). Before, calling it after the end changed the state to `PAUSED`.
+- `chunkHash` is a reserved name: remove it from `chunkOtherData` if you used it.
+- `UploadPausedEvent` has a new last constructor argument `reason`. Listeners are not affected.
+
+New options (`signal`, `chunkHash`, `adaptiveChunkSize`, `endpoints.status`) change nothing unless you use them: see the [advanced features](./docs/advanced-features.md).
+
 ## 6. Packaging
 ESM entry is `dist/esm/index.mjs`. If you deep-import `dist/esm/*.js`, switch to `.mjs`. `p-limit` is gone; `createLimiter` is exported instead.

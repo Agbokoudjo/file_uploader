@@ -1,6 +1,6 @@
 # Server Guide
 
-The library sends a file to **three endpoints** that you write. This page describes exactly what they receive,
+The library sends a file to **three endpoints** that you write (plus an optional fourth, `status`). This page describes exactly what they receive,
 what they must answer, and the rules that make them reliable. A complete Symfony example follows.
 
 ## The contract at a glance
@@ -10,6 +10,7 @@ what they must answer, and the rules that make them reliable. A complete Symfony
 | 1. `init` | `POST` | JSON | `200/201` with a session id |
 | 2. `upload` (once per chunk) | `POST` | `multipart/form-data` | `200` |
 | 3. `finalize` | `POST` | JSON | `200` |
+| 4. `status` (optional) | `GET` | query `mediaId` | `200` with the chunks you hold |
 
 Any answer with a status of 400 or more is treated as a failure.
 
@@ -52,6 +53,7 @@ One request per chunk, `multipart/form-data`:
 | `fileName` | string | Original file name |
 | `fileSize` | string | Total size of the file, in bytes |
 | `fileHash` | string | Same hash as in init |
+| `chunkHash` | string | SHA-256 (hex) of this chunk. Only sent when the `chunkHash` option is `true` |
 | `mediaId` | string | The session id returned by init |
 | *your own fields* | string or file | Everything you passed in the `chunkOtherData` option |
 
@@ -78,6 +80,33 @@ Assemble the chunks and answer. The response is available to your code in the `U
 
 Finalize is sent **once** (no automatic retry) because replaying it could assemble the file twice.
 A status of 400 or more makes `upload()` reject with a `FinalizeUploadFailureException`.
+
+### 4. Status (optional)
+
+If you pass `endpoints.status`, the client asks the server which chunks it holds, right after init and before
+sending anything. It is a `GET` with the session id in the query string:
+
+```
+GET /upload/status?mediaId=3f9c1b2e...
+```
+
+Answer `200` with JSON:
+
+```json
+{ "uploadedChunkIndexes": [0, 1, 2, 5], "chunkSize": 5242880 }
+```
+
+| Field | Description |
+|-------|-------------|
+| `uploadedChunkIndexes` | Indexes of the chunks the server stores. Indexes that do not exist for the file are ignored. |
+| `chunkSize` | The chunk size used for these chunks. **Required** for them to be reused: chunk `i` covers the bytes `i * chunkSize` to `(i + 1) * chunkSize`. The client switches to this size. |
+
+Answer `404` when the session is unknown: the client then sends everything. Any other failure (or an answer that is
+not like the one above) is logged as a warning and the client falls back to its local data, or to a full upload.
+
+For this to resume **without any cache**, init must give the same `mediaId` back for the same file (match on user,
+`fileName`, `fileSize` and `fileHash`) while the earlier session is still alive. Otherwise a new session is created
+and has nothing to report.
 
 ## Rules for a reliable server
 
@@ -128,6 +157,18 @@ Access-Control-Allow-Headers: Content-Type, Accept, X-Requested-With, Authorizat
 
 Add your own headers to the list if you set some in `headers`. In Symfony,
 `nelmio/cors-bundle` does this.
+
+## Check each chunk with `chunkHash`
+
+With `chunkHash: true` every chunk carries the SHA-256 of its bytes. Compare it before keeping the chunk and answer
+`422` when it differs: the client retries that chunk.
+
+```php
+$expected = (string) $request->request->get('chunkHash');
+if ($expected !== '' && !hash_equals($expected, hash_file('sha256', $chunk->getPathname()))) {
+    return $this->fail('Chunk corrupted', Response::HTTP_UNPROCESSABLE_ENTITY);
+}
+```
 
 ## What the hash is for
 
@@ -189,6 +230,8 @@ final class ChunkedUploadController extends AbstractController
         $mediaId = bin2hex(random_bytes(16)); // 32 hexadecimal characters
         $dir = $this->sessionDir($mediaId);
         mkdir($dir . '/chunks', 0700, true);
+        // To resume without a cache, look for a live session of the same user with the same
+        // fileName, fileSize and fileHash here and return its mediaId instead of creating a new one.
 
         file_put_contents($dir . '/session.json', json_encode([
             'owner' => $this->getUser()?->getUserIdentifier(),
@@ -220,10 +263,43 @@ final class ChunkedUploadController extends AbstractController
             return $this->fail('Missing or invalid chunk', Response::HTTP_BAD_REQUEST);
         }
 
+        // Optional integrity check (client option chunkHash: true)
+        $expectedHash = (string) $request->request->get('chunkHash');
+        if ($expectedHash !== '' && !hash_equals($expectedHash, hash_file('sha256', $chunk->getPathname()))) {
+            return $this->fail('Chunk corrupted', Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        // Every chunk except the last one has the real chunk size: keep it for the status route.
+        $declaredSize = filter_var($request->request->get('chunkSize'), FILTER_VALIDATE_INT);
+        if ($index < $total - 1 && $declaredSize !== false && $declaredSize > 0 && !isset($session['meta']['chunkSize'])) {
+            $session['meta']['chunkSize'] = $declaredSize;
+            file_put_contents($session['dir'] . '/session.json', json_encode($session['meta'], JSON_THROW_ON_ERROR));
+        }
+
         // Overwrites the chunk if it was already received (retry or resume): this is intended.
         $chunk->move($session['dir'] . '/chunks', sprintf('%06d.part', $index));
 
         return new JsonResponse(['chunkIndex' => $index, 'received' => true]);
+    }
+
+    #[Route('/status', methods: ['GET'])]
+    public function status(Request $request): JsonResponse
+    {
+        $session = $this->loadSession((string) $request->query->get('mediaId'));
+        if ($session === null) {
+            return $this->fail('Unknown upload session', Response::HTTP_NOT_FOUND);
+        }
+
+        $indexes = [];
+        foreach (glob($session['dir'] . '/chunks/*.part') ?: [] as $part) {
+            $indexes[] = (int) basename($part, '.part');
+        }
+        sort($indexes);
+
+        return new JsonResponse([
+            'uploadedChunkIndexes' => $indexes,
+            'chunkSize' => $session['meta']['chunkSize'] ?? null,
+        ]);
     }
 
     #[Route('/finalize', methods: ['POST'])]

@@ -94,9 +94,15 @@ export class FileUtils {
         return config.defaultChunkSizeMB * this.MB;
     }
 
-    static async generateFileHash(file: File | Blob): Promise<string> {
+   static async generateFileHash(file: File | Blob): Promise<string> {
+        // Hash first 1MB
+        return FileUtils.sha256(file.slice(0, 1024 * 1024));
+    }
+
+    /** SHA-256 (lowercase hex) of the whole blob. Used for the per-chunk hash. */
+    static async sha256(blob: Blob): Promise<string> {
         // Blob.arrayBuffer() exists in browsers and in Node.js (FileReader does not exist in Node.js)
-        const buffer = await file.slice(0, 1024 * 1024).arrayBuffer(); // Hash first 1MB
+        const buffer = await blob.arrayBuffer();
         const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
         return Array.from(new Uint8Array(hashBuffer))
             .map(b => b.toString(16).padStart(2, '0'))
@@ -159,6 +165,8 @@ export interface ChunkFormDataOptions {
     fileName: string;
     fileSize: number;
     fileHash: string;
+    /** SHA-256 (hex) of this chunk. Sent as `chunkHash` when set. */
+    chunkHash?: string;
     /** Extra fields (UploadOptions.chunkOtherData). Must not reuse a protocol field name. */
     metadata?: Record<string, string | Blob>;
 }
@@ -166,9 +174,10 @@ export interface ChunkFormDataOptions {
 /** Field names written by the library: extra data may not override them. */
 export const RESERVED_CHUNK_FIELDS: ReadonlySet<string> = new Set([
     'chunk', 'chunkIndex', 'chunkSize', 'totalChunks',
-    'fileName', 'fileSize', 'fileHash', 'mediaId'
+    'fileName', 'fileSize', 'fileHash', 'mediaId', 'chunkHash'
 ]);
 
+/**
 /**
  * Creates FormData for uploading a single file chunk.
  * 
@@ -200,10 +209,12 @@ export function createChunkFormData(
     formData.append('chunkSize', chunk.size.toString());
     formData.append('totalChunks', options.totalChunks.toString());
 
-    // File metadata
     formData.append('fileName', options.fileName);
     formData.append('fileSize', options.fileSize.toString());
     formData.append('fileHash', options.fileHash);
+    if (options.chunkHash) {
+        formData.append('chunkHash', options.chunkHash);
+    }
 
     // Media ID (returned by server after metadata registration)
     formData.append('mediaId', options.mediaId);
@@ -248,6 +259,13 @@ export class ChunkFormDataBuilder {
         this.formData.append('fileSize', fileSize.toString());
         this.formData.append('fileHash', fileHash);
         return this;
+    }
+
+    withChunkHash(chunkHash?:string):this{
+        if (chunkHash) {
+            this.formData.append('chunkHash',chunkHash);
+        }
+        return this ;
     }
 
     withSessionId(sessionId: string): this {

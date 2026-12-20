@@ -1,5 +1,8 @@
 # Resume and Cache
 
+> Want resume to work after a browser change or cleared data, without relying on a cache? Add a `status` endpoint:
+> see [advanced features](./advanced-features.md#resume-from-the-server-with-a-status-endpoint).
+
 ## Resume an upload after a reload
 
 Enable upload resumption after page refresh or network failure.

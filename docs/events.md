@@ -155,6 +155,7 @@ dispatcher.addListener(
     console.log(event.uploadedBytes); // number
     console.log(event.percentage);    // number
     console.log(event.pausedAt);      // timestamp
+    console.log(event.reason);        // 'user' (pause()) or 'offline' (network lost)
   }
 );
 ```

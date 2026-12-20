@@ -14,6 +14,11 @@ import type { FetchResponseInterface } from "@wlindabla/http_client/contracts";
 export interface UploadOptions {
     autoSave?: boolean,
     chunkSize?: number;
+    /**
+     * Send the SHA-256 of every chunk in the `chunkHash` field so the server can reject a
+     * corrupted chunk. Default: false (the whole chunk is read in memory to be hashed).
+     */
+    chunkHash?: boolean;
     speedMbps?: number;
     config?: ChunkSizeConfig;
     headers?: HeadersInit;

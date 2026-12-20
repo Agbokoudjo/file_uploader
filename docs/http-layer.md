@@ -17,21 +17,29 @@ Each request fires the http_client events on the dispatcher you gave to `Chunked
 
 #### Ready-made subscribers
 
-`@wlindabla/http_client` ships opt-in subscribers. Register the ones you need on the dispatcher:
-`AuthSubscriber`, `AuthRefreshSubscriber`, `LoggerSubscriber`, `RateLimitSubscriber`, `IdempotencyKeySubscriber`,
-`CircuitBreakerSubscriber`, `CacheSubscriber`, `DeduplicationSubscriber`, `ScopingSubscriber`, `MockResponseSubscriber`.
+`@wlindabla/http_client` ships ten subscribers. None is active by default: you register the ones you need on the
+dispatcher. Each one reacts to the HTTP events above, for **every** request of the upload (init, chunks, finalize).
+
+| Subscriber | What it does | Useful for an upload when... |
+|------------|--------------|------------------------------|
+| `AuthSubscriber` | Adds the `Authorization` header (the token is read at every request) | your endpoints need a token |
+| `AuthRefreshSubscriber` | On a 401, refreshes the token once and replays the request | the token can expire during a long upload |
+| `LoggerSubscriber` | Logs one line when a request starts and one when it ends (status, duration), never headers or bodies | you want to see what the upload sends |
+| `RateLimitSubscriber` | Limits the requests per time window, per host | the server limits your calls (note: chunks count) |
+| `IdempotencyKeySubscriber` | Adds an `Idempotency-Key` header (same key for every retry of a request) | your server can ignore a replayed request |
+| `CircuitBreakerSubscriber` | Stops calling a host after repeated failures, then tries again later | you want to fail fast when the server is down |
+| `ScopingSubscriber` | Base URI and default headers, as Symfony's `ScopingHttpClient` | all your endpoints share a base URL |
+| `MockResponseSubscriber` | Answers with canned responses, no network | you test your code without a server |
+| `CacheSubscriber`, `DeduplicationSubscriber` | Response cache, merging identical in-flight `GET` requests | rarely useful for uploads (they only use `POST`) |
+
+The options of each one are in the http_client documentation.
 
 ```typescript
-import { AuthSubscriber, AuthRefreshSubscriber, LoggerSubscriber } from '@wlindabla/http_client';
+import { LoggerSubscriber } from '@wlindabla/http_client';
 
-dispatcher.addSubscriber(new AuthSubscriber({
-  token: () => localStorage.getItem('access_token'),   // read at every request
-  origins: ['https://api.example.com']                  // never send the token elsewhere
-}));
-dispatcher.addSubscriber(new LoggerSubscriber(console));
+dispatcher.addSubscriber(new LoggerSubscriber(console)); // any object with info() and error()
 ```
 
-Check the http_client documentation for the options of each subscriber.
 A subscriber that limits the rate (`RateLimitSubscriber`) also applies to chunks:
 use [a separate dispatcher](#a-separate-dispatcher-for-http) if you only want it on some requests.
 
@@ -112,5 +120,26 @@ because it replays the request through it.
 #### Authentication
 
 A static `Authorization` header in `headers` is sent unchanged for the whole upload: when the token
-expires, every chunk fails. Let `AuthSubscriber` and `AuthRefreshSubscriber` provide and refresh it.
+expires, every chunk fails. Let `AuthSubscriber` provide the token and `AuthRefreshSubscriber` renew it:
+
+```typescript
+import { AuthSubscriber, AuthRefreshSubscriber } from '@wlindabla/http_client';
+
+dispatcher.addSubscriber(new AuthSubscriber({
+  token: () => tokenStore.accessToken,          // read at every request, so a refreshed token is used at once
+  origins: ['https://api.example.com']          // the token is never sent to another host
+}));
+
+dispatcher.addSubscriber(new AuthRefreshSubscriber(
+  { origins: ['https://api.example.com'] },
+  dispatcher,                                   // the dispatcher that sends the requests
+  async () => { await tokenStore.refresh(); }   // called once, even if several chunks get a 401 together
+));
+```
+
+When a request is answered `401`, the refresh runs once (chunks that fail at the same time share it) and the request is
+replayed once with the new token. The upload continues without the user noticing.
+
 A request replayed by `AuthRefreshSubscriber` is not interrupted by `.cancel()`.
+
+---

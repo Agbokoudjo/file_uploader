@@ -4,7 +4,12 @@
 
 Adapts the library to `@wlindabla/http_client` 3.0.0. This release contains breaking changes: see [MIGRATION.md](./MIGRATION.md).
 
+### Fixed
+- `pause()` during the init phase was overwritten by the `UPLOADING` state: the state now stays `PAUSED`.
+- `pause()` after the upload ended (completed, failed, cancelled) changed the state to `PAUSED`: it now does nothing unless an upload is running.
+
 ### Documentation
+- New page `docs/advanced-features.md`; the server guide documents the status endpoint and `chunkHash` (with Symfony code).
 - The README is now short and links to a `docs/` folder: getting started, concepts, API, events, subscribers, HTTP layer, resume and cache, server guide (with a Symfony example), recipes and troubleshooting.
 - `CHANGELOG.md`, `MIGRATION.md` and `CONTRIBUTING.md` added.
 
@@ -27,6 +32,12 @@ Adapts the library to `@wlindabla/http_client` 3.0.0. This release contains brea
 - Resume checks that the file is the same (name, size, `lastModified`).
 
 ### Added
+- `signal?: AbortSignal` option: aborting it is the same as `cancel()`.
+- `pauseWhenOffline` option (default `true`, browsers only): the upload pauses on `offline` and resumes on `online`. `UploadPausedEvent` has a new `reason` (`'user'` or `'offline'`).
+- `chunkHash` option: sends the SHA-256 of every chunk in a `chunkHash` field. `chunkHash` is now a reserved `chunkOtherData` name.
+- Optional `endpoints.status`: `GET <status>?mediaId=<id>` returns `{ uploadedChunkIndexes, chunkSize }`. `upload()` and `resumeUpload()` then skip the chunks the server holds, so resume works without a local cache. New `UploadStatusResponse` type.
+- `adaptiveChunkSize` option, `getMeasuredSpeed()` and `FileUtils.calculateAdaptiveChunkSize()`.
+- `FileUtils.sha256(blob)`.
 - Saved resume data is removed after a successful upload. `UploadResumeCacheInterface.removeItem?(key)` is optional; `DefaultUploadResumeCacheAdapter` already has it.
 - `finalizeTimeout` (default 120000) and `initTimeout` (default 45000) options.
 - Optional 4th constructor argument `httpDispatcher` on `ChunkedFileUploader`, optional 2nd argument on the init/finalize subscribers.

@@ -15,10 +15,11 @@ limiting plug in without changing the uploader.
 - 🔌 **Pluggable HTTP layer**: token refresh, logging, rate limiting, your own listeners and subscribers
 - 🌐 **Browser and Node.js**: the same code on both
 - 💪 **TypeScript-first**: typed events, options and errors
+- 🛰️ **Network-aware**: pauses when offline, optional server-side status, per-chunk hash, `AbortSignal`, adaptive chunk size
 - 🛡️ **Robust**: retries with backoff, timeouts, clean cancellation, precise errors
 
 ## Installation
-  
+
 ```bash
 yarn add @wlindabla/file_uploader @wlindabla/http_client @wlindabla/event_dispatcher
 # or: npm install @wlindabla/file_uploader @wlindabla/http_client @wlindabla/event_dispatcher
@@ -76,6 +77,7 @@ The step-by-step guide, with the Node.js version, is in [Getting started](https:
 |---|---|
 | [Getting started](https://github.com/Agbokoudjo/file_uploader/blob/main/docs/getting-started.md) | From zero to a working upload |
 | [Concepts](https://github.com/Agbokoudjo/file_uploader/blob/main/docs/concepts.md) | How an upload works, states, chunks, retries |
+| [Advanced features](https://github.com/Agbokoudjo/file_uploader/blob/main/docs/advanced-features.md) | `signal`, offline pause, `chunkHash`, status endpoint, adaptive chunk size |
 | [Recipes](https://github.com/Agbokoudjo/file_uploader/blob/main/docs/recipes.md) | Progress bar, pause, cancel, several files, React, Node.js |
 | [Server guide](https://github.com/Agbokoudjo/file_uploader/blob/main/docs/server-guide.md) | The three endpoints, rules for a reliable server, Symfony example |
 | [Resume and cache](https://github.com/Agbokoudjo/file_uploader/blob/main/docs/resume-and-cache.md) | Resume after a reload, cache adapters (localStorage, IndexedDB, Redis, filesystem) |
@@ -100,6 +102,9 @@ read the [migration guide](https://github.com/Agbokoudjo/file_uploader/blob/main
 - **Typed events** (`ChunkUploadFailedEvent`, `isNetworkError`, `responseData`) and clearer names (`UPLOAD_COMPLETE`, `UPLOAD_FAILURE`)
 - **`chunkOtherData`** is really sent with every chunk
 - **Works on Node.js**: the file hash no longer needs `FileReader`
+- **Advanced features** ([guide](https://github.com/Agbokoudjo/file_uploader/blob/main/docs/advanced-features.md)):
+  `signal`, automatic pause when offline, `chunkHash`, optional `status` endpoint (resume without a local cache),
+  `adaptiveChunkSize`
 - Silent by default, `p-limit` removed
 
 ## Contributing
@@ -108,7 +113,7 @@ See [CONTRIBUTING.md](https://github.com/Agbokoudjo/file_uploader/blob/main/CONT
 
 ## License
 
-MIT © [Franck WLINDABLA AGBOKOUDJO, INTERNATIONALES WEB APPS & SERVICES](https://github.com/Agbokoudjo)
+MIT © [AGBOKOUDJO Franck, INTERNATIONALES WEB APPS & SERVICES](https://github.com/Agbokoudjo)
 
 ## Support
 
