@@ -220,6 +220,8 @@ export class ChunkedFileUploader {
     private _endpoints: UploadEndpoints|null;
   
     private isPaused: boolean;
+     /** true when the pause comes from a network loss (and not from pause()) */
+    private autoPaused = false;
     private startTime: number;
     private uploadedBytes: number;
     private abortController: AbortController;
@@ -318,7 +320,8 @@ export class ChunkedFileUploader {
        }
 
         if (this.abortController.signal.aborted) return;
-        this.setState(UploadState.UPLOADING);
+         // A pause() requested during the init phase must not be overwritten
+        this.setState(this.isPaused ? UploadState.PAUSED : UploadState.UPLOADING);
 
         this.startTime = Date.now();
         this.uploadedBytes = 0;
@@ -584,6 +587,16 @@ export class ChunkedFileUploader {
                         )
                 }
 
+                 // Network lost: wait for it to come back, this attempt does not count
+                if (this.autoPaused) {
+                    while (this.isPaused && !this.abortController.signal.aborted) {
+                        await this.sleep(100);
+                    }
+                    if (this.abortController.signal.aborted) return;
+                    attempt--;
+                    continue;
+                }
+
                 lastError = error as Error;
                 chunkInfo.status = 'error';
 
@@ -689,11 +702,39 @@ export class ChunkedFileUploader {
             return;
         }
         signal?.addEventListener('abort', onAbort, { once: true });
+        const stopWatching = this.watchNetwork();
         try {
             await task();
         } finally {
             signal?.removeEventListener('abort', onAbort);
+            stopWatching();
         }
+    }
+
+    /** Pauses on `offline`, resumes on `online`. Returns the function that removes the listeners. */
+    private watchNetwork(): () => void {
+        const target = globalThis as unknown as Partial<EventTarget>;
+        if (this.options.pauseWhenOffline === false
+            || typeof target.addEventListener !== 'function'
+            || typeof target.removeEventListener !== 'function') {
+            return () => {};
+        }
+        const onOffline = () => {
+            if (this.state !== UploadState.UPLOADING || this.isPaused) return;
+            this.autoPaused = true;
+            this.pauseWith('offline');
+        };
+        const onOnline = () => {
+            if (!this.autoPaused) return;
+            this.resume();
+        };
+        target.addEventListener('offline', onOffline);
+        target.addEventListener('online', onOnline);
+        return () => {
+            target.removeEventListener!('offline', onOffline);
+            target.removeEventListener!('online', onOnline);
+            this.autoPaused = false;
+        };
     }
 
     /** A cancelled uploader must be usable again for the next upload. */
@@ -797,6 +838,13 @@ export class ChunkedFileUploader {
     }
 
     public pause(): void {
+        // Nothing to pause once the upload is over (or before it starts)
+        if (this.state !== UploadState.INITIALIZING && this.state !== UploadState.UPLOADING) return;
+        this.autoPaused = false;
+        this.pauseWith('user');
+    }
+
+    private pauseWith(reason: 'user' | 'offline'): void {
         this.isPaused = true;
         this.setState(UploadState.PAUSED);
          this._uploadEventDispatcher.dispatch(
@@ -805,13 +853,15 @@ export class ChunkedFileUploader {
                 this.totalChunks,
                 this.uploadedBytes,
                 this.percentage,
-                Date.now()
+                Date.now(),
+                reason
             ),
             HttpFileUploaderEvents.UPLOAD_PAUSED
         );
     }
-
+    
     public resume(): void {
+        this.autoPaused = false;
         this.isPaused = false;
         this.setState(UploadState.UPLOADING);
         this._uploadEventDispatcher.dispatch(

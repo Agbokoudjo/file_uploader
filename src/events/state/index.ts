@@ -41,7 +41,6 @@ export class UploadCancelledEvent {
     ) { }
 }
 
-
 /**
  * Event data for UPLOAD_RESUMED
  */
@@ -64,7 +63,9 @@ export class UploadPausedEvent {
         public readonly totalChunks: number,
         public readonly uploadedBytes: number,
         public readonly percentage: number,
-        public readonly pausedAt: number = Date.now()
+        public readonly pausedAt: number = Date.now(),
+        /** `user` for pause(), `offline` when the network was lost. */
+        public readonly reason: 'user' | 'offline' = 'user'
     ) { }
 }
 

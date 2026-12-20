@@ -37,6 +37,12 @@ export interface UploadOptions {
      * becomes CANCELLED. An already aborted signal cancels before anything is sent.
      */
     signal?: AbortSignal;
+    /**
+     * Browsers only (needs `online` / `offline` events on the global object, so it does nothing in Node.js).
+     * When the network is lost the upload pauses by itself and resumes when it comes back;
+     * chunks that fail while offline do not use their retries. Default: true.
+     */
+    pauseWhenOffline?: boolean;
 }
 
 export interface InitializeUploadOptions{
