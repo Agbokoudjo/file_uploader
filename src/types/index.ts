@@ -32,6 +32,11 @@ export interface UploadOptions {
     headerInitialzingUpload?: HeadersInit;
     headerFinalezingUpload?: HeadersInit;
     concurrency?: number; // Default: 3
+    /**
+     * Aborting this signal has the same effect as `cancel()`: `upload()` resolves and the state
+     * becomes CANCELLED. An already aborted signal cancels before anything is sent.
+     */
+    signal?: AbortSignal;
 }
 
 export interface InitializeUploadOptions{

@@ -274,8 +274,11 @@ export class ChunkedFileUploader {
      * await uploader.upload();
      * ```
      */
-    public async upload(): Promise<void>{
-        this.resetCancellation();
+     public async upload(): Promise<void>{
+        return this.runWithSignal(() => this.startUpload());
+    }
+
+    private async startUpload(): Promise<void>{
         this.setState(UploadState.INITIALIZING);
 
         const { maxRetries = 3, config, speedMbps, metadata,
@@ -673,6 +676,26 @@ export class ChunkedFileUploader {
 
     }
 
+    /**
+     * Prepares a fresh run and links `options.signal` to `cancel()` for the duration of the run.
+     * An already aborted signal cancels before anything is sent.
+     */
+    private async runWithSignal(task: () => Promise<void>): Promise<void> {
+        this.resetCancellation();
+        const signal = this.options.signal;
+        const onAbort = () => this.cancel();
+        if (signal?.aborted) {
+            this.cancel();
+            return;
+        }
+        signal?.addEventListener('abort', onAbort, { once: true });
+        try {
+            await task();
+        } finally {
+            signal?.removeEventListener('abort', onAbort);
+        }
+    }
+
     /** A cancelled uploader must be usable again for the next upload. */
     private resetCancellation(): void {
         this.abortController = new AbortController();
@@ -830,32 +853,29 @@ export class ChunkedFileUploader {
         if (problem !== null) {
             throw new InvalidResumeDataException(problem);
         }
-
+        return this.runWithSignal(() => this.continueUpload(resumeData));
+    }
+    
+    private async continueUpload(resumeData: ResumeData): Promise<void> {
         const __message = `Resuming upload from chunk ${resumeData.lastChunkIndex + 1} ` +
             `(${resumeData.uploadedChunks} chunks already uploaded)`;
 
-        // Restore state
-        const uploadedIndexes = new Set<number>(resumeData.uploadedChunkIndexes);
-        this.uploadedChunkIndexes = uploadedIndexes;
-        this.uploadedChunks = uploadedIndexes.size;
-        this.lastUploadedChunkIndex = Math.max(-1, ...uploadedIndexes);
-        this.uploadedBytes = [...uploadedIndexes].reduce(
-            (bytes, index) => bytes + Math.min(this.file.size, (index + 1) * resumeData.chunkSize) - index * resumeData.chunkSize,
-            0
-        );
-
-        // Calculate adjusted start time for accurate speed calculation
-        const assumedSpeed = 500000; // 500 KB/s assumed
-        const timeAlreadySpent = this.uploadedBytes / assumedSpeed;
-        this.startTime = Date.now() - (timeAlreadySpent * 1000);
+        // The server is the source of truth when a status endpoint is configured
+        let chunkSize = resumeData.chunkSize;
+        let uploadedIndexes = new Set<number>(resumeData.uploadedChunkIndexes);
+        const serverStatus = await this.fetchServerStatus(resumeData.fileId);
+        if (serverStatus) {
+            if (serverStatus.chunkSize) chunkSize = serverStatus.chunkSize;
+            uploadedIndexes = this.validIndexes(serverStatus.uploadedChunkIndexes, this.file.size, chunkSize);
+        }
+        this.totalChunks = Math.ceil(this.file.size / chunkSize);
+        this.restoreProgress(uploadedIndexes, chunkSize);
 
         const { maxRetries = 3 } = this.options;
         const fileHash = await FileUtils.generateFileHash(this.file);
-        const chunkSize = resumeData.chunkSize;
-        this.totalChunks = Math.ceil(this.file.size / chunkSize);
 
-        this.resetCancellation();
-
+        const bytesBefore = this.uploadedBytes;
+        const chunkPhaseStart = Date.now();
         try {
             this._uploadEventDispatcher.dispatch(
                 new ResumeUploadEvent(resumeData,__message),
@@ -870,6 +890,7 @@ export class ChunkedFileUploader {
                 resumeData.concurrency,
                 uploadedIndexes
             ) ;
+            this.recordSpeed(bytesBefore, chunkPhaseStart);
 
             if (this.abortController.signal.aborted) return;
 
