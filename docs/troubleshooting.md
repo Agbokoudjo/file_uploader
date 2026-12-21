@@ -93,9 +93,10 @@ All chunks were uploaded but the server refused to assemble the file. Read `erro
 `error.responseData`. Typical causes: a missing chunk on the server side, a size check that fails, a timeout
 (`finalizeTimeout`, 120 s by default) for a very large file. Finalize is never retried automatically.
 
+
 ### The upload pauses by itself and does not restart
-It paused because the browser fired `offline`. It resumes on `online`. If your network status is wrong (a captive portal, a VPN
-that reports offline), set `pauseWhenOffline: false`. See [advanced features](./advanced-features.md#pause-when-the-network-is-lost).
+It paused because `NETWORK_OFFLINE` was dispatched (with `bridgeNetworkEvents`, the browser fired `offline`). It resumes on `NETWORK_ONLINE`. If your network status is wrong (a captive portal, a VPN
+that reports offline), set `pauseWhenOffline: false` or stop the bridge. See [advanced features](./advanced-features.md#pause-when-the-network-is-lost).
 
 ### `Could not read the upload status from the server` warning
 The `status` endpoint failed or answered something else than `{ "uploadedChunkIndexes": [...], "chunkSize": ... }`.

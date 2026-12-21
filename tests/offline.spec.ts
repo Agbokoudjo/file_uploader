@@ -3,6 +3,7 @@ import { NodeEventDispatcher } from '@wlindabla/event_dispatcher/node';
 import { ChunkedFileUploader } from '../src/core';
 import { InitializeUploadSubscriber, FinalizeUploadSubscriber } from '../src/subscribers';
 import { HttpFileUploaderEvents } from '../src/events';
+import { NetworkStatusEvent } from '../src/events/state';
 import { UploadState, ResumeData } from '../src/types';
 
 const json = (body: unknown, status = 200) =>
@@ -14,10 +15,12 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 function setup(options: object = {}, simulateOffline = true) {
-    const network = new EventTarget();
-    vi.stubGlobal('addEventListener', network.addEventListener.bind(network));
-    vi.stubGlobal('removeEventListener', network.removeEventListener.bind(network));
     let online = true;
+    let dispatcher!: NodeEventDispatcher;
+    const network = {
+        dispatchEvent: (e: Event) => dispatcher.dispatch(new NetworkStatusEvent(e.type === 'online'),
+            e.type === 'online' ? HttpFileUploaderEvents.NETWORK_ONLINE : HttpFileUploaderEvents.NETWORK_OFFLINE)
+    };
     const sent: number[] = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
         const key = String(url).split('/').pop();
@@ -29,7 +32,7 @@ function setup(options: object = {}, simulateOffline = true) {
         }
         return json(key === 'init' ? { mediaId: '42' } : { ok: true });
     }));
-    const dispatcher = new NodeEventDispatcher();
+    dispatcher = new NodeEventDispatcher();
     dispatcher.addSubscriber(new InitializeUploadSubscriber(dispatcher));
     dispatcher.addSubscriber(new FinalizeUploadSubscriber(dispatcher));
     const pauses: string[] = [];
@@ -77,31 +80,41 @@ describe('pauseWhenOffline', () => {
         void network;
     });
 
-    it('removes its listeners when the upload ends', async () => {
-        const network = new EventTarget();
-        const remove = vi.fn(network.removeEventListener.bind(network));
-        vi.stubGlobal('addEventListener', network.addEventListener.bind(network));
-        vi.stubGlobal('removeEventListener', remove);
+    it('removes its dispatcher listeners when the upload ends', async () => {
         vi.stubGlobal('fetch', vi.fn(async (url: string) =>
             json(String(url).endsWith('init') ? { mediaId: '1' } : { ok: true })));
         const dispatcher = new NodeEventDispatcher();
         dispatcher.addSubscriber(new InitializeUploadSubscriber(dispatcher));
         dispatcher.addSubscriber(new FinalizeUploadSubscriber(dispatcher));
+        const add = vi.spyOn(dispatcher, 'addListener');
+        const remove = vi.spyOn(dispatcher, 'removeListener');
         await new ChunkedFileUploader(dispatcher, cache, { chunkSize: 5 })
             .withFile(new File(['0123456789'], 'a.txt')).withEndpoints(endpoints).upload();
-        expect(remove.mock.calls.map(c => c[0]).sort()).toEqual(['offline', 'online']);
+        const names = (spy: typeof add) => spy.mock.calls.map(c => c[0]).filter(n => String(n).startsWith('uploadNetwork')).sort();
+        expect(names(add)).toEqual(['uploadNetworkOffline', 'uploadNetworkOnline']);
+        expect(names(remove)).toEqual(['uploadNetworkOffline', 'uploadNetworkOnline']);
     });
 
-    it('does nothing in an environment without online/offline events (Node.js)', async () => {
+    it('with pauseWhenOffline false it does not listen at all', async () => {
         vi.stubGlobal('fetch', vi.fn(async (url: string) =>
             json(String(url).endsWith('init') ? { mediaId: '1' } : { ok: true })));
         const dispatcher = new NodeEventDispatcher();
         dispatcher.addSubscriber(new InitializeUploadSubscriber(dispatcher));
         dispatcher.addSubscriber(new FinalizeUploadSubscriber(dispatcher));
-        const u = new ChunkedFileUploader(dispatcher, cache, { chunkSize: 5 })
-            .withFile(new File(['0123456789'], 'a.txt')).withEndpoints(endpoints);
-        await u.upload();
-        expect(u.getState()).toBe(UploadState.COMPLETED);
+        const add = vi.spyOn(dispatcher, 'addListener');
+        await new ChunkedFileUploader(dispatcher, cache, { chunkSize: 5, pauseWhenOffline: false })
+            .withFile(new File(['0123456789'], 'a.txt')).withEndpoints(endpoints).upload();
+        expect(add.mock.calls.some(c => String(c[0]).startsWith('uploadNetwork'))).toBe(false);
+    });
+
+    it('needs no global event API: it works in Node.js with events dispatched by the application', async () => {
+        const { uploader, goOnline } = setup();
+        const done = uploader.upload();
+        await wait(400);
+        expect(uploader.getState()).toBe(UploadState.PAUSED);
+        goOnline();
+        await done;
+        expect(uploader.getState()).toBe(UploadState.COMPLETED);
     });
 });
 

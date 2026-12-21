@@ -55,6 +55,17 @@ export class UploadResumedEvent {
 }
 
 /**
+ * Event data for NETWORK_OFFLINE and NETWORK_ONLINE.
+ * Dispatch it yourself (Node.js, health check) or let `bridgeNetworkEvents` do it in a browser.
+ */
+export class NetworkStatusEvent {
+    constructor(
+        public readonly online: boolean,
+        public readonly at: number = Date.now()
+    ) { }
+}
+
+/**
  * Event data for UPLOAD_PAUSED
  */
 export class UploadPausedEvent {

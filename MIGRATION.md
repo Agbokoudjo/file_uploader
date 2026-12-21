@@ -53,8 +53,9 @@ If you listen with a raw string, update it too: `"downloadMediaComplete"` become
 ## 5d. Resume cache cleanup
 After a successful upload the saved progress is deleted through the optional `removeItem(key)` of your cache (key `upload_<fileName>`). Add `removeItem` to your adapter if you want that cleanup.
 
+
 ## 5e. Behavior changes to know about
-- **Offline pause is on by default in browsers.** The upload now pauses on `offline` and resumes on `online`. Set `pauseWhenOffline: false` for the old behavior (chunks fail and use their retries).
+- **Offline pause needs one line at startup in a browser:** `bridgeNetworkEvents(dispatcher)` (from `@wlindabla/file_uploader/utils`). Then uploads pause on `offline` and resume on `online`. Without it nothing changes. In Node.js, dispatch `NETWORK_OFFLINE` / `NETWORK_ONLINE` yourself.
 - `pause()` only works while an upload is running (initializing or uploading). Before, calling it after the end changed the state to `PAUSED`.
 - `chunkHash` is a reserved name: remove it from `chunkOtherData` if you used it.
 - `UploadPausedEvent` has a new last constructor argument `reason`. Listeners are not affected.

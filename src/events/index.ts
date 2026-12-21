@@ -82,6 +82,15 @@ export abstract class HttpFileUploaderEvents {
     /** Dispatched when a chunk upload resumes */
     static readonly MEDIA_CHUNK_UPLOAD_RESUME = "mediaChunkUploadResume";
 
+    /**
+     * Tell the uploaders the network is lost (`NetworkStatusEvent`). They pause and wait for NETWORK_ONLINE.
+     * In a browser call `bridgeNetworkEvents(dispatcher)` once at startup; in Node.js dispatch it yourself.
+     */
+    static readonly NETWORK_OFFLINE = "uploadNetworkOffline";
+
+    /** The network is back (`NetworkStatusEvent`): uploads paused by NETWORK_OFFLINE resume */
+    static readonly NETWORK_ONLINE = "uploadNetworkOnline";
+    
     /** Dispatched when the upload is paused */
     static readonly UPLOAD_PAUSED = "uploadPaused";
 

@@ -1,7 +1,7 @@
 # Advanced Features
 
 Five options that make uploads more robust. All are optional; the first four only change behavior when you use them
-(offline handling is on by default in browsers).
+(the network events are listened to by default, but only act when something dispatches them).
 
 ## Contents
 
@@ -33,13 +33,42 @@ await done; // resolves after the abort
 
 ## Pause when the network is lost
 
-In a browser, the uploader listens to `offline` and `online`:
+The uploader reads nothing global, so it behaves the same in browsers and Node.js. It listens to two events on **your
+dispatcher** (the single one created at startup):
 
-1. On `offline` the upload pauses (`UPLOAD_PAUSED` is dispatched with `event.reason === 'offline'`).
-2. Chunks that fail while offline wait for the network and **do not use their retries**.
-3. On `online` the upload resumes (`UPLOAD_RESUMED`).
+| Event | Effect |
+|-------|--------|
+| `HttpFileUploaderEvents.NETWORK_OFFLINE` | The running upload pauses (`UPLOAD_PAUSED` with `event.reason === 'offline'`). |
+| `HttpFileUploaderEvents.NETWORK_ONLINE` | An upload paused by the network resumes (`UPLOAD_RESUMED`). |
 
-A pause you asked for with `pause()` is never undone by `online`: only a pause caused by the network is.
+Chunks that fail while offline wait for the network and **do not use their retries**. A pause you asked for with
+`pause()` is never undone by `NETWORK_ONLINE`.
+
+**In a browser**, call `bridgeNetworkEvents` once, right after creating the dispatcher. It turns the `online` and
+`offline` events of `window` into the two events above:
+
+```typescript
+import { BrowserEventDispatcher } from '@wlindabla/event_dispatcher';
+import { bridgeNetworkEvents } from '@wlindabla/file_uploader/utils';
+
+const dispatcher = new BrowserEventDispatcher();
+bridgeNetworkEvents(dispatcher); // returns a function that removes the listeners
+```
+
+**In Node.js** there is no such event, so you decide when the network is lost (a failed health check, a VPN drop...)
+and tell the dispatcher:
+
+```typescript
+import { NodeEventDispatcher } from '@wlindabla/event_dispatcher/node';
+import { HttpFileUploaderEvents, NetworkStatusEvent } from '@wlindabla/file_uploader/events';
+
+const dispatcher = new NodeEventDispatcher();
+dispatcher.dispatch(new NetworkStatusEvent(false), HttpFileUploaderEvents.NETWORK_OFFLINE);
+// ...later
+dispatcher.dispatch(new NetworkStatusEvent(true), HttpFileUploaderEvents.NETWORK_ONLINE);
+```
+
+Show the state to the user:
 
 ```typescript
 dispatcher.addListener(HttpFileUploaderEvents.UPLOAD_PAUSED, (event: UploadPausedEvent) => {
@@ -48,7 +77,7 @@ dispatcher.addListener(HttpFileUploaderEvents.UPLOAD_PAUSED, (event: UploadPause
 dispatcher.addListener(HttpFileUploaderEvents.UPLOAD_RESUMED, () => { banner.hidden = true; });
 ```
 
-Turn it off with `pauseWhenOffline: false`. In Node.js there are no such events, so nothing happens.
+Turn it off with `pauseWhenOffline: false`: the uploader then ignores both events.
 
 ## Check every chunk with `chunkHash`
 

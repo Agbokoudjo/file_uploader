@@ -730,14 +730,18 @@ export class ChunkedFileUploader {
         }
     }
 
-    /** Pauses on `offline`, resumes on `online`. Returns the function that removes the listeners. */
+     /**
+     * Pauses on NETWORK_OFFLINE, resumes on NETWORK_ONLINE (events of the shared dispatcher, see
+     * `bridgeNetworkEvents`). Works the same in browsers and Node.js: nothing global is read here.
+     * Returns the function that removes the listeners.
+     */
     private watchNetwork(): () => void {
-        const target = globalThis as unknown as Partial<EventTarget>;
-        if (this.options.pauseWhenOffline === false
-            || typeof target.addEventListener !== 'function'
-            || typeof target.removeEventListener !== 'function') {
+        if (this.options.pauseWhenOffline === false) {
             return () => {};
         }
+
+        const dispatcher = this._uploadEventDispatcher;
+
         const onOffline = () => {
             if (this.state !== UploadState.UPLOADING || this.isPaused) return;
             this.autoPaused = true;
@@ -747,11 +751,11 @@ export class ChunkedFileUploader {
             if (!this.autoPaused) return;
             this.resume();
         };
-        target.addEventListener('offline', onOffline);
-        target.addEventListener('online', onOnline);
+        dispatcher.addListener(HttpFileUploaderEvents.NETWORK_OFFLINE, onOffline);
+        dispatcher.addListener(HttpFileUploaderEvents.NETWORK_ONLINE, onOnline);
         return () => {
-            target.removeEventListener!('offline', onOffline);
-            target.removeEventListener!('online', onOnline);
+            dispatcher.removeListener(HttpFileUploaderEvents.NETWORK_OFFLINE, onOffline);
+            dispatcher.removeListener(HttpFileUploaderEvents.NETWORK_ONLINE, onOnline);
             this.autoPaused = false;
         };
     }

@@ -45,9 +45,9 @@ export interface UploadOptions {
      */
     signal?: AbortSignal;
     /**
-     * Browsers only (needs `online` / `offline` events on the global object, so it does nothing in Node.js).
-     * When the network is lost the upload pauses by itself and resumes when it comes back;
-     * chunks that fail while offline do not use their retries. Default: true.
+     * Pause when NETWORK_OFFLINE is dispatched on the dispatcher and resume on NETWORK_ONLINE
+     * (browser: call `bridgeNetworkEvents(dispatcher)` once at startup; Node.js: dispatch them yourself).
+     * Chunks that fail while offline do not use their retries. Default: true.
      */
     pauseWhenOffline?: boolean;
 }

@@ -18,6 +18,8 @@ import { FetchRequest } from "@wlindabla/http_client/core";
 import type { FetchRequestOptions } from "@wlindabla/http_client/types";
 import type { FetchResponseInterface } from "@wlindabla/http_client/contracts";
 import type { EventDispatcherInterface } from "@wlindabla/event_dispatcher";
+import { HttpFileUploaderEvents } from "../events";
+import { NetworkStatusEvent } from "../events/state";
 
 /**
  * Converts any HeadersInit form (plain object, Headers instance or array of pairs)
@@ -82,7 +84,7 @@ export class FileUtils {
         const wanted = Math.round((bytesPerSecond * targetChunkSeconds) / step) * step;
         return Math.max(minChunkSize, Math.min(maxChunkSize, wanted));
     }
-    
+
     static calculateChunkSize(
         fileSize: number,
         speedMbps?: number,
@@ -393,4 +395,27 @@ export function createLimiter(concurrency: number): <T>(task: () => Promise<T>) 
             });
             startNext();
         });
+}
+
+/**
+ * Browser helper: turns the `online` / `offline` events of `window` into NETWORK_ONLINE / NETWORK_OFFLINE
+ * on your dispatcher, so uploads pause and resume by themselves. Call it once, at startup.
+ * Does nothing (and returns a no-op) where the target has no event API, such as Node.js.
+ * Returns the function that removes the listeners.
+ */
+export function bridgeNetworkEvents(
+    dispatcher: EventDispatcherInterface,
+    target: Pick<EventTarget, 'addEventListener' | 'removeEventListener'> | undefined = globalThis as Partial<EventTarget> as EventTarget
+): () => void {
+    if (!target || typeof target.addEventListener !== 'function' || typeof target.removeEventListener !== 'function') {
+        return () => { };
+    }
+    const onOffline = () => dispatcher.dispatch(new NetworkStatusEvent(false), HttpFileUploaderEvents.NETWORK_OFFLINE);
+    const onOnline = () => dispatcher.dispatch(new NetworkStatusEvent(true), HttpFileUploaderEvents.NETWORK_ONLINE);
+    target.addEventListener('offline', onOffline);
+    target.addEventListener('online', onOnline);
+    return () => {
+        target.removeEventListener('offline', onOffline);
+        target.removeEventListener('online', onOnline);
+    };
 }

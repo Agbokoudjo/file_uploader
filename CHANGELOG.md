@@ -33,7 +33,7 @@ Adapts the library to `@wlindabla/http_client` 3.0.0. This release contains brea
 
 ### Added
 - `signal?: AbortSignal` option: aborting it is the same as `cancel()`.
-- `pauseWhenOffline` option (default `true`, browsers only): the upload pauses on `offline` and resumes on `online`. `UploadPausedEvent` has a new `reason` (`'user'` or `'offline'`).
+- `pauseWhenOffline` option (default `true`): the upload pauses on the `NETWORK_OFFLINE` dispatcher event and resumes on `NETWORK_ONLINE`. `bridgeNetworkEvents(dispatcher)` turns the browser `online` and `offline` events into these two; in Node.js dispatch `NetworkStatusEvent` yourself. `UploadPausedEvent` has a new `reason` (`'user'` or `'offline'`).
 - `chunkHash` option: sends the SHA-256 of every chunk in a `chunkHash` field. `chunkHash` is now a reserved `chunkOtherData` name.
 - Optional `endpoints.status`: `GET <status>?mediaId=<id>` returns `{ uploadedChunkIndexes, chunkSize }`. `upload()` and `resumeUpload()` then skip the chunks the server holds, so resume works without a local cache. New `UploadStatusResponse` type.
 - `adaptiveChunkSize` option, `getMeasuredSpeed()` and `FileUtils.calculateAdaptiveChunkSize()`.

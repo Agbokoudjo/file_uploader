@@ -224,9 +224,9 @@ interface UploadOptions {
   // Resume
   autoSave?: boolean;          // Auto-save progress after each chunk (default: false)
 
-  // Control
+ // Control
   signal?: AbortSignal;        // Aborting it = cancel()
-  pauseWhenOffline?: boolean;  // Browsers: pause on `offline`, resume on `online` (default: true)
+  pauseWhenOffline?: boolean;  // Pause on NETWORK_OFFLINE, resume on NETWORK_ONLINE (default: true)
 }
 ```
 
