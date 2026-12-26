@@ -1,0 +1,29 @@
+{
+  "name": "file-uploader-test-project-react",
+  "private": true,
+  "type": "module",
+  "description": "Real React 19 app (Vite, StrictMode) using @wlindabla/file_uploader against a real Node API: pick a file and upload it.",
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "server": "node server/server.mjs",
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "node scripts/e2e.mjs"
+  },
+  "dependencies": {
+    "@wlindabla/event_dispatcher": "^1.2.5",
+    "@wlindabla/file_uploader": "file:wlindabla-file_uploader-3.0.0.tgz",
+    "@wlindabla/http_client": "^3.0.0",
+    "react": "latest",
+    "react-dom": "latest"
+  },
+  "devDependencies": {
+    "@types/react": "latest",
+    "@types/react-dom": "latest",
+    "@vitejs/plugin-react": "latest",
+    "playwright": "latest",
+    "typescript": "~5.9.0",
+    "vite": "latest"
+  }
+}

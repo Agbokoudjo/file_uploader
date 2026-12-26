@@ -1,0 +1,26 @@
+{
+  "name": "file-uploader-test-project",
+  "private": true,
+  "type": "module",
+  "description": "Real-world checks of @wlindabla/file_uploader: the packed library, a real Node API, Node (ESM and CommonJS) and a browser page where you pick your own file.",
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "server": "node server/server.mjs",
+    "upload": "node node/upload-file.mjs",
+    "check": "node node/run.mjs",
+    "check:exports": "node node/exports-check.mjs",
+    "check:cjs": "node node/cjs-check.cjs",
+    "build:browser": "node scripts/build-browser.mjs",
+    "test:browser": "node scripts/browser-e2e.mjs",
+    "test:all": "node scripts/test-all.mjs"
+  },
+  "dependencies": {
+    "@wlindabla/event_dispatcher": "^1.2.5",
+    "@wlindabla/file_uploader": "file:wlindabla-file_uploader-3.0.0.tgz",
+    "@wlindabla/http_client": "^3.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "playwright": "latest"
+  }
+}

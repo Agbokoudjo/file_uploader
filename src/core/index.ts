@@ -1038,8 +1038,9 @@ export class ChunkedFileUploader {
         if (!endpoint) return null;
 
         try {
-            const url = new URL(String(endpoint), (globalThis as { location?: { href: string } }).location?.href);
-            url.searchParams.set('mediaId', mediaId);
+           // Plain string work: no URL parsing, nothing global, relative endpoints stay relative (browser)
+            const base = String(endpoint);
+            const url = `${base}${base.includes('?') ? '&' : '?'}mediaId=${encodeURIComponent(mediaId)}`;
             const response = await sendRequest(this._httpDispatcher, {
                 url: url.toString(),
                 headers: normalizeHeaders(this.options.headers),

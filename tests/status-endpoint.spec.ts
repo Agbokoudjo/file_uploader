@@ -119,3 +119,11 @@ describe('status endpoint', () => {
         expect(log.sent).toEqual([4]);
     });
 });
+
+describe('status endpoint URL', () => {
+    it('adds mediaId to an endpoint that already has a query string and encodes it', async () => {
+        const log = server(() => json({ uploadedChunkIndexes: [], chunkSize: 5 }));
+        await uploader({}, { ...base, status: 'https://api.test/status?tenant=a' } as never).upload();
+        expect(log.statusUrls).toEqual(['https://api.test/status?tenant=a&mediaId=m-7']);
+    });
+});

@@ -1,0 +1,5 @@
+node_modules/
+*.tgz
+.stage/
+browser/bundle.js
+package-lock.json
